@@ -1,0 +1,37 @@
+# Normalize text files in the repository.
+* text=auto eol=lf
+
+# Windows launch scripts.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# Raster images and media.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.avif binary
+*.ico binary
+*.bmp binary
+*.mp3 binary
+*.wav binary
+*.ogg binary
+*.mp4 binary
+*.webm binary
+
+# Fonts and archives.
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+*.eot binary
+*.zip binary
+*.7z binary
+*.rar binary
+*.gz binary
+
+# Documents that should not receive line-ending conversion.
+*.pdf binary
+

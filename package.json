@@ -1,0 +1,23 @@
+{
+  "name": "mafia-territories-prototype",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "npm run typecheck && vite build",
+    "preview": "vite preview",
+    "simulate": "tsx scripts/balance-sim.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^26.1.2",
+    "tsx": "^4.23.1",
+    "typescript": "^7.0.2",
+    "vite": "^7.0.0"
+  },
+  "dependencies": {
+    "@phosphor-icons/web": "^2.1.2",
+    "lucide": "^1.25.0"
+  }
+}
