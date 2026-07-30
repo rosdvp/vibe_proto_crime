@@ -6,6 +6,28 @@ export type RandomSource = () => number;
 export type Requirements = Partial<Record<HenchmanId, number>>;
 export type HenchmenStock = Record<HenchmanId, number>;
 export type OperationResult = { ok: true; error?: never } | { ok?: never; error: string };
+export type CharacterStatId = "strength" | "agility" | "intellect" | "charisma" | "composure";
+export type CharacterStats = Record<CharacterStatId, number>;
+export type CharacterRank = "Босс" | "Солдат";
+
+export interface Character {
+  id: string;
+  name: string;
+  portrait: number;
+  rank: CharacterRank;
+  level: number;
+  xp: number;
+  stats: CharacterStats;
+  isBoss?: boolean;
+}
+
+export interface CharacterStatDefinition {
+  id: CharacterStatId;
+  name: string;
+  shortName: string;
+  icon: string;
+  color: string;
+}
 
 export interface HenchmanDefinition {
   id: HenchmanId;
@@ -106,6 +128,8 @@ export interface GameState {
   version: number;
   money: number;
   henchmen: HenchmenStock;
+  characters: Character[];
+  characterLimit: number;
   territories: TerritoryState[];
   offers: TerritoryOffer[];
   tasks: ActiveTask[];

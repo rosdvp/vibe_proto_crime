@@ -2,12 +2,20 @@ import "./styles.css";
 import {
   Beer,
   BicepsFlexed,
+  Brain,
   Bolt,
   Cannabis,
+  ChevronLeft,
+  ChevronRight,
   CircleDollarSign,
   Crosshair,
   createIcons,
+  Dumbbell,
+  MessageCircleHeart,
+  Plus,
+  Rabbit,
   Scale,
+  Snowflake,
   SportShoe,
   Store,
   Timer,
@@ -15,6 +23,9 @@ import {
   X,
 } from "lucide";
 import {
+  CHARACTER_LEVEL_COST,
+  CHARACTER_LEVEL_XP,
+  CHARACTER_STATS,
   CONFIG,
   GANG_RECRUITMENTS,
   HENCHMEN,
@@ -23,26 +34,32 @@ import {
 } from "./config.ts";
 import {
   advanceTime,
+  canHireCharacter,
   canStartGangRecruitment,
   canStartTerritoryTask,
   canSpeedUpTask,
   closeCompletion,
   formatRemaining,
+  generateCharacterCandidates,
   getActiveGangTask,
   getActiveTerritoryTask,
   getHenchman,
   getOffer,
   getTerritory,
   getTerritoryConfig,
+  hireCharacter,
   loadGame,
   resetGame,
   saveGame,
   speedUpTask,
   startGangRecruitment,
   startTerritoryTask,
+  upgradeCharacter,
 } from "./game.ts";
 import type {
   ActiveTask,
+  Character,
+  CharacterStatId,
   Completion,
   GameState,
   HenchmanDefinition,
@@ -55,11 +72,19 @@ import type {
 const ICONS = {
   Beer,
   BicepsFlexed,
+  Brain,
   Bolt,
   Cannabis,
+  ChevronLeft,
+  ChevronRight,
   CircleDollarSign,
   Crosshair,
+  Dumbbell,
+  MessageCircleHeart,
+  Plus,
+  Rabbit,
   Scale,
+  Snowflake,
   SportShoe,
   Store,
   Timer,
@@ -72,6 +97,7 @@ if (!appRoot) throw new Error("Корневой элемент #app не най�
 const app: HTMLElement = appRoot;
 
 type UiScreen = "map" | "gang";
+type GangTab = "henchmen" | "family";
 type ResourceId = "money" | HenchmanId;
 
 interface UiState {
@@ -79,10 +105,25 @@ interface UiState {
   territoryId: TerritoryId | null;
   toast: string;
   boostFlashTaskId: string | null;
+  gangTab: GangTab;
+  characterId: string | null;
+  hireOpen: boolean;
+  candidates: Character[];
+  candidateIndex: number;
 }
 
 let state: GameState = loadGame();
-let ui: UiState = { screen: "map", territoryId: null, toast: "", boostFlashTaskId: null };
+let ui: UiState = {
+  screen: "map",
+  territoryId: null,
+  toast: "",
+  boostFlashTaskId: null,
+  gangTab: "henchmen",
+  characterId: null,
+  hireOpen: false,
+  candidates: [],
+  candidateIndex: 0,
+};
 let lastTick = performance.now();
 let lastSaveSecond = Math.floor(state.elapsedSeconds);
 let toastTimer: ReturnType<typeof setTimeout> | null = null;
@@ -358,11 +399,154 @@ function gangCard(type: HenchmanId): string {
   </article>`;
 }
 
+function characterPortrait(character: Character, small = false): string {
+  const hue = (character.portrait * 47 + 18) % 360;
+  const classes = [
+    "character-portrait",
+    `character-portrait--variant-${character.portrait % 6}`,
+    small ? "character-portrait--small" : "",
+    character.isBoss ? "character-portrait--vince" : "",
+  ].filter(Boolean).join(" ");
+  if (character.isBoss) {
+    return `<div class="${classes}" style="--avatar-hue:${hue}deg" aria-label="${character.name}">
+      <img src="/assets/narrative/vince.webp" alt="">
+    </div>`;
+  }
+  return `<div class="${classes}" style="--avatar-hue:${hue}deg" aria-label="${character.name}">
+    <i class="character-portrait__shape character-portrait__shape--one"></i>
+    <i class="character-portrait__shape character-portrait__shape--two"></i>
+    <i class="character-portrait__shape character-portrait__shape--three"></i>
+    <span class="character-portrait__line"></span>
+  </div>`;
+}
+
+function characterRadar(character: Character): string {
+  const center = 24;
+  const radius = 20;
+  const points = CHARACTER_STATS.map((stat, index) => {
+    const angle = -Math.PI / 2 + index * Math.PI * 2 / CHARACTER_STATS.length;
+    const value = character.stats[stat.id] / 5;
+    return `${center + Math.cos(angle) * radius * value},${center + Math.sin(angle) * radius * value}`;
+  }).join(" ");
+  return `<svg class="character-radar" viewBox="0 0 48 48" aria-hidden="true">
+    <polygon class="character-radar__frame" points="24,3 44,18 36,43 12,43 4,18"></polygon>
+    <polygon class="character-radar__value" points="${points}"></polygon>
+  </svg>`;
+}
+
+function characterStats(character: Character, allowUpgrade = false): string {
+  const nextLevel = character.level + 1;
+  const ready = character.level < 5 && character.xp >= (CHARACTER_LEVEL_XP[nextLevel] || 0);
+  return `<div class="character-stat-list">${CHARACTER_STATS.map((stat) => {
+    const value = character.stats[stat.id];
+    const upgradeError = allowUpgrade && ready
+      ? state.money < (CHARACTER_LEVEL_COST[nextLevel] || 0) || value >= 5
+      : true;
+    return `<div class="character-stat">
+      <span class="character-stat__icon" style="color:${stat.color}">${icon(stat.icon)}</span>
+      <span class="character-stat__name">${stat.name}</span>
+      <span class="character-stat__pips">${[1, 2, 3, 4, 5].map((pip) =>
+        `<i class="${pip <= value ? "filled" : ""}" style="--stat-color:${stat.color}"></i>`
+      ).join("")}</span>
+      ${allowUpgrade && ready && value < 5
+        ? `<button class="character-stat__upgrade ${upgradeError ? "unavailable" : ""}" data-action="upgrade-character" data-character="${character.id}" data-stat="${stat.id}">
+            <b>↑</b><span>${icon("circle-dollar-sign")}${CHARACTER_LEVEL_COST[nextLevel]}</span>
+          </button>`
+        : ""}
+    </div>`;
+  }).join("")}</div>`;
+}
+
+function familyCharacterCard(character: Character): string {
+  return `<button class="family-card" data-action="open-character" data-character="${character.id}">
+    <span class="family-card__visual">
+      ${characterPortrait(character)}
+      ${characterRadar(character)}
+    </span>
+    <span class="family-card__copy">
+      <small>${character.rank}</small>
+      <strong>${character.name}</strong>
+      <span>Уровень ${character.level}</span>
+    </span>
+    ${icon("chevron-right", "family-card__arrow")}
+  </button>`;
+}
+
+function renderFamily(): string {
+  const hireError = canHireCharacter(state);
+  return `<div class="family-panel">
+    <div class="family-heading">
+      <span>СОСТАВ СЕМЬИ</span>
+      <b>${state.characters.length}/${state.characterLimit}</b>
+    </div>
+    <div class="family-list">${state.characters.map(familyCharacterCard).join("")}</div>
+    <button class="family-hire ${hireError ? "unavailable" : ""}" data-action="open-hire" ${hireError ? `title="${hireError}"` : ""}>
+      ${icon("plus")}
+      <strong>НАНЯТЬ</strong>
+      <span>${icon("circle-dollar-sign")} ${CONFIG.characterHireCost}</span>
+    </button>
+  </div>`;
+}
+
 function renderGang(): string {
   return `<section class="gang-screen">
     <div class="screen-title"><span>СОБЕРИТЕ ЛЮДЕЙ</span><h1>Банда</h1></div>
-    <div class="gang-list">${HENCHMEN.map((item) => gangCard(item.id)).join("")}</div>
+    <div class="gang-tabs" role="tablist">
+      <button class="${ui.gangTab === "henchmen" ? "active" : ""}" data-action="switch-gang-tab" data-tab="henchmen">ПОДРУЧНЫЕ</button>
+      <button class="${ui.gangTab === "family" ? "active" : ""}" data-action="switch-gang-tab" data-tab="family">СЕМЬЯ</button>
+    </div>
+    ${ui.gangTab === "henchmen"
+      ? `<div class="gang-list">${HENCHMEN.map((item) => gangCard(item.id)).join("")}</div>`
+      : renderFamily()}
   </section>`;
+}
+
+function characterModal(): string {
+  const character = state.characters.find((item) => item.id === ui.characterId);
+  if (!character) return "";
+  const nextXp = character.level < 5 ? CHARACTER_LEVEL_XP[character.level + 1] : null;
+  const xpProgress = nextXp ? Math.min(100, character.xp / nextXp * 100) : 100;
+  return `<div class="modal-backdrop character-backdrop" data-action="close-character">
+    <section class="character-modal" role="dialog" aria-modal="true" aria-label="${character.name}">
+      <button class="modal-close" data-action="close-character">${icon("x")}</button>
+      <div class="character-hero">
+        ${characterPortrait(character)}
+        <div><span>${character.rank}</span><h2>${character.name}</h2></div>
+      </div>
+      <div class="character-level">
+        <div><span>УРОВЕНЬ ${character.level}</span><b>${nextXp ? `${character.xp}/${nextXp} ОПЫТА` : "MAX"}</b></div>
+        <span><i style="width:${xpProgress}%"></i></span>
+        ${nextXp && character.xp >= nextXp ? "<em>ПОВЫШЕНИЕ ГОТОВО</em>" : ""}
+      </div>
+      ${characterStats(character, true)}
+    </section>
+  </div>`;
+}
+
+function hireModal(): string {
+  const candidate = ui.candidates[ui.candidateIndex];
+  if (!ui.hireOpen || !candidate) return "";
+  const error = canHireCharacter(state);
+  return `<div class="modal-backdrop character-backdrop" data-action="close-hire">
+    <section class="hire-character-modal" role="dialog" aria-modal="true" aria-label="Найм персонажа">
+      <button class="modal-close" data-action="close-hire">${icon("x")}</button>
+      <span class="modal-kicker">НОВЫЕ ЛИЦА</span>
+      <h2>КОГО БЕРЁМ?</h2>
+      <div class="candidate-carousel">
+        <button data-action="candidate-prev" aria-label="Предыдущий кандидат">${icon("chevron-left")}</button>
+        <div class="candidate-card">
+          ${characterPortrait(candidate)}
+          <span>${ui.candidateIndex + 1}/${ui.candidates.length}</span>
+          <h3>${candidate.name}</h3>
+        </div>
+        <button data-action="candidate-next" aria-label="Следующий кандидат">${icon("chevron-right")}</button>
+      </div>
+      ${characterStats(candidate)}
+      <button class="hire-confirm ${error ? "unavailable" : ""}" data-action="hire-character" ${error ? `title="${error}"` : ""}>
+        <strong>НАНЯТЬ</strong><span>${icon("circle-dollar-sign")}${CONFIG.characterHireCost}</span>
+      </button>
+    </section>
+  </div>`;
 }
 
 function resultRoll(item: Completion): string {
@@ -416,6 +600,8 @@ function render(): void {
     <div class="game-content">${ui.screen === "map" ? renderMap() : renderGang()}</div>
     ${bottomNav()}
     ${territoryModal()}
+    ${characterModal()}
+    ${hireModal()}
     ${completionModal()}
     ${ui.toast ? `<div class="toast">${ui.toast}</div>` : ""}
   </div>
@@ -498,13 +684,90 @@ app.addEventListener("click", (event) => {
 
   if (action === "open-gang") {
     ui.screen = "gang";
+    ui.gangTab = "henchmen";
     ui.territoryId = null;
+    ui.characterId = null;
+    ui.hireOpen = false;
     render();
     return;
   }
   if (action === "close-gang") {
     ui.screen = "map";
+    ui.characterId = null;
+    ui.hireOpen = false;
     render();
+    return;
+  }
+  if (action === "switch-gang-tab") {
+    ui.gangTab = actionElement.dataset.tab as GangTab;
+    ui.characterId = null;
+    ui.hireOpen = false;
+    render();
+    return;
+  }
+  if (action === "open-character") {
+    ui.characterId = actionElement.dataset.character || null;
+    render();
+    return;
+  }
+  if (action === "close-character") {
+    if (actionElement.classList.contains("character-backdrop") && target !== actionElement) return;
+    ui.characterId = null;
+    render();
+    return;
+  }
+  if (action === "open-hire") {
+    const error = canHireCharacter(state);
+    if (error) {
+      if (state.money < CONFIG.characterHireCost) pulseMissingResources(["money"]);
+      showToast(error);
+      return;
+    }
+    ui.candidates = generateCharacterCandidates(state.characters.map((item) => item.name));
+    ui.candidateIndex = 0;
+    ui.hireOpen = true;
+    render();
+    return;
+  }
+  if (action === "close-hire") {
+    if (actionElement.classList.contains("character-backdrop") && target !== actionElement) return;
+    ui.hireOpen = false;
+    render();
+    return;
+  }
+  if (action === "candidate-prev" || action === "candidate-next") {
+    if (!ui.candidates.length) return;
+    const direction = action === "candidate-next" ? 1 : -1;
+    ui.candidateIndex =
+      (ui.candidateIndex + direction + ui.candidates.length) % ui.candidates.length;
+    render();
+    return;
+  }
+  if (action === "hire-character") {
+    const candidate = ui.candidates[ui.candidateIndex];
+    if (!candidate) return;
+    const error = canHireCharacter(state);
+    if (error) {
+      if (state.money < CONFIG.characterHireCost) pulseMissingResources(["money"]);
+      showToast(error);
+      return;
+    }
+    if (actionError(hireCharacter(state, candidate))) return;
+    ui.hireOpen = false;
+    ui.candidates = [];
+    commit();
+    return;
+  }
+  if (action === "upgrade-character") {
+    const characterId = actionElement.dataset.character || "";
+    const stat = actionElement.dataset.stat as CharacterStatId;
+    const result = upgradeCharacter(state, characterId, stat);
+    if (result.error) {
+      if (result.error === "Недостаточно денег") pulseMissingResources(["money"]);
+      showToast(result.error);
+      return;
+    }
+    commit();
     return;
   }
   if (action === "open-territory") {
@@ -566,7 +829,17 @@ app.addEventListener("click", (event) => {
   }
   if (action === "new-game") {
     state = resetGame();
-    ui = { screen: "map", territoryId: null, toast: "", boostFlashTaskId: null };
+    ui = {
+      screen: "map",
+      territoryId: null,
+      toast: "",
+      boostFlashTaskId: null,
+      gangTab: "henchmen",
+      characterId: null,
+      hireOpen: false,
+      candidates: [],
+      candidateIndex: 0,
+    };
     lastTick = performance.now();
     lastSaveSecond = 0;
     render();

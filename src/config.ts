@@ -1,4 +1,6 @@
 import type {
+  CharacterStatDefinition,
+  CharacterStatId,
   GangRecruitmentConfig,
   HenchmanDefinition,
   HenchmanId,
@@ -18,7 +20,28 @@ export const CONFIG = {
   },
   speedupSeconds: 10,
   targetSessionSeconds: 30 * 60,
+  characterLimit: 3,
+  characterHireCost: 180,
 } as const;
+
+export const CHARACTER_LEVEL_XP = [0, 0, 2, 5, 9, 14] as const;
+export const CHARACTER_LEVEL_COST = [0, 0, 90, 160, 260, 400] as const;
+
+export const CHARACTER_STATS: CharacterStatDefinition[] = [
+  { id: "strength", name: "Сила", shortName: "СИЛ", icon: "dumbbell", color: "#d74b43" },
+  { id: "agility", name: "Ловкость", shortName: "ЛОВ", icon: "rabbit", color: "#58a96f" },
+  { id: "intellect", name: "Интеллект", shortName: "ИНТ", icon: "brain", color: "#d1aa42" },
+  { id: "charisma", name: "Харизма", shortName: "ХАР", icon: "message-circle-heart", color: "#a96bbc" },
+  { id: "composure", name: "Хладнокровие", shortName: "ХЛД", icon: "snowflake", color: "#5e829b" },
+];
+
+export const CHARACTER_STAT_ORDER = CHARACTER_STATS.map((item) => item.id) as CharacterStatId[];
+
+export const CHARACTER_NAMES = [
+  "Рэй", "Майло", "Эдди", "Луис", "Сэм", "Вик", "Оскар", "Арчи", "Дэн", "Лео",
+  "Маркус", "Нил", "Рон", "Том", "Фрэнк", "Тина", "Нора", "Бет", "Джина", "Мэй",
+  "Кира", "Роза", "Лана", "Иви", "Карла", "Зои", "Моника", "Сара", "Хлоя", "Эмма",
+] as const;
 
 export const HENCHMEN: HenchmanDefinition[] = [
   { id: "grunts", name: "Шестерки", shortName: "Шест.", icon: "bolt", tone: "grunts" },
