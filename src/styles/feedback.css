@@ -1,0 +1,87 @@
+.toast {
+  position: absolute;
+  z-index: 220;
+  left: 50%;
+  bottom: 76px;
+  width: max-content;
+  max-width: calc(100% - 30px);
+  padding: 10px 13px;
+  color: var(--ink);
+  border: 1px solid rgba(239,91,91,.55);
+  background: #2b1917;
+  font-size: 9px;
+  font-weight: 850;
+  transform: translateX(-50%);
+  box-shadow: 0 8px 30px #000;
+}
+.external-controls { display: none; }
+
+@media (min-width: 600px) {
+  body { padding: 24px 0; }
+  .game-shell { height: calc(100dvh - 48px); min-height: 580px; border: 1px solid #3b3934; }
+  .external-controls {
+    position: fixed;
+    z-index: 70;
+    top: 24px;
+    left: calc(50% + 232px);
+    display: flex;
+    width: 112px;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .external-control,
+  .external-speed-control {
+    color: var(--muted);
+    border: 1px solid var(--line);
+    background: rgba(20,19,17,.97);
+  }
+  .external-control {
+    min-height: 42px;
+    padding: 8px 10px;
+    font-size: 9px;
+    font-weight: 800;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+  .external-control:hover { color: var(--ink); border-color: var(--muted); }
+  .external-screen-unlock { color: var(--acid); border-color: rgba(207,220,86,.45); }
+  .external-screen-unlock:hover { color: var(--acid); border-color: var(--acid); }
+  .external-shop-setup { color: var(--territory-accent); }
+  .external-shop-setup:hover { color: #ead08c; border-color: var(--territory-accent); }
+  .external-cheat { color: #74c98a; border-color: rgba(116,201,138,.35); }
+  .external-cheat:hover { color: #8de0a3; border-color: #74c98a; }
+  .external-speed-control { padding: 9px; }
+  .external-speed-control > span {
+    display: block;
+    margin-bottom: 7px;
+    font-size: 9px;
+    font-weight: 750;
+    letter-spacing: .06em;
+    text-align: center;
+    text-transform: uppercase;
+  }
+  .external-speed-options { display: grid; grid-template-columns: repeat(3, 1fr); }
+  .external-speed-option {
+    height: 30px;
+    padding: 0;
+    color: var(--muted);
+    border: 1px solid var(--line);
+    background: var(--panel-dark);
+    font-size: 11px;
+    font-weight: 850;
+    cursor: pointer;
+  }
+  .external-speed-option + .external-speed-option { border-left: 0; }
+  .external-speed-option.is-active {
+    color: #11100e;
+    border-color: var(--acid);
+    background: var(--acid);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .result-cursor { left: min(calc(100% - 3px), var(--final-stop)); }
+  .result-breakdown > div,
+  .result-total { opacity: 1; transform: none; }
+}

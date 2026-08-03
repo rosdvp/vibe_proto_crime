@@ -1,0 +1,43 @@
+.new-territory-backdrop {
+  z-index: 90;
+}
+
+.new-territory-modal {
+  width: min(calc(100% - 42px), 360px);
+  padding: 22px;
+  border: 1px solid var(--territory-accent);
+  background: #211f1b;
+  box-shadow: 0 24px 80px #000;
+  text-align: center;
+}
+
+.new-territory-kicker {
+  margin-bottom: 12px;
+  color: var(--territory-accent);
+  font-size: 10px;
+  font-weight: 950;
+  letter-spacing: .14em;
+}
+
+.new-territory-modal img {
+  display: block;
+  width: 100%;
+  height: 190px;
+  object-fit: cover;
+  border: 1px solid var(--line);
+  background: #171613;
+}
+
+.new-territory-modal h2 {
+  margin: 18px 0;
+  font-size: 25px;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.new-territory-modal .continue-button {
+  width: 100%;
+  color: #fff;
+  background: #3b7651;
+  font-size: 11.7px;
+}

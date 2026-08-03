@@ -1,0 +1,38 @@
+.bottom-nav {
+  position: absolute;
+  z-index: 45;
+  inset: auto 0 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  height: 64px;
+  border-top: 1px solid var(--line);
+  background: rgba(20,19,17,.98);
+}
+.bottom-nav button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  color: var(--muted);
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.bottom-nav button:hover,
+.bottom-nav button.active { color: var(--acid); background: rgba(215,219,87,.04); }
+.bottom-nav button.locked { color: #5d5a52; cursor: not-allowed; }
+.bottom-nav button span { font-size: 9px; font-weight: 950; letter-spacing: .1em; text-transform: uppercase; }
+.bottom-nav .ui-icon { width: 20px; height: 20px; }
+.bottom-nav button.has-ready-result { color: #83db9c; }
+.bottom-nav button.has-attention { color: #e4b83f; }
+.reward-ready-indicator.nav-ready-indicator {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 12.5px;
+  height: 12.5px;
+}
+.reward-ready-indicator.nav-ready-indicator .ui-icon { width: 7.5px; height: 7.5px; }
+.nav-ready-indicator.attention-indicator b { font-size: 9px; }

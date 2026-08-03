@@ -1,0 +1,135 @@
+:root {
+  color: #d6d0c3;
+  background: #0d0c0b;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-synthesis: none;
+  --ink: #d6d0c3;
+  --muted: #858078;
+  --line: #3d3a34;
+  --panel: #24221e;
+  --panel-dark: #171613;
+  --acid: #d7db57;
+  --money: #72c991;
+  --influence: #c77edb;
+  --territory-accent: #d6ad55;
+  --required-task: #d98235;
+  --red: #ef5b5b;
+  --grunts: #a7c957;
+  --grunts-fill: #4f5c32;
+  --bruisers: #e76f51;
+  --bruisers-fill: #663a31;
+  --thieves: #2a9d8f;
+  --thieves-fill: #244f4a;
+  --killers: #b23a48;
+  --killers-fill: #512b31;
+}
+
+.game-shell :is(
+  :is(.gang-card, .task-card) .start-task:not(.unavailable),
+  .required-start-button:not(.unavailable),
+  .management-confirm:not(.unavailable),
+  .family-hire:not(.unavailable),
+  .hire-confirm:not(.unavailable),
+  .character-stat__upgrade:not(.unavailable),
+  .boss-upgrade-purchase:not(.unavailable),
+  .character-fire-button:not(.unavailable),
+  .character-fire-confirm-button,
+  .collect-task,
+  .recruitment-result-modal .continue-button,
+  .required-result-modal .continue-button,
+  .training-result-modal .continue-button,
+  .new-territory-modal .continue-button
+) {
+  paint-order: stroke fill;
+  -webkit-text-stroke: .8px #000;
+  text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000;
+}
+
+.game-shell :is(
+  :is(.gang-card, .task-card) .start-task:not(.unavailable),
+  .required-start-button:not(.unavailable),
+  .management-confirm:not(.unavailable),
+  .family-hire:not(.unavailable),
+  .hire-confirm:not(.unavailable),
+  .character-stat__upgrade:not(.unavailable),
+  .boss-upgrade-purchase:not(.unavailable),
+  .character-fire-button:not(.unavailable),
+  .character-fire-confirm-button,
+  .collect-task,
+  .recruitment-result-modal .continue-button,
+  .required-result-modal .continue-button,
+  .training-result-modal .continue-button,
+  .new-territory-modal .continue-button
+) .ui-icon {
+  filter:
+    drop-shadow(1px 0 #000)
+    drop-shadow(-1px 0 #000)
+    drop-shadow(0 1px #000)
+    drop-shadow(0 -1px #000);
+}
+
+* { box-sizing: border-box; }
+html, body, #app { min-height: 100%; margin: 0; }
+body {
+  min-width: 440px;
+  min-height: 100dvh;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 50% 15%, rgba(214,173,85,.06), transparent 34%),
+    #0d0c0b;
+}
+button { font: inherit; }
+.ui-icon { width: 16px; height: 16px; stroke-width: 2.2; }
+.money-tone { color: var(--money) !important; }
+.influence-tone { color: var(--influence) !important; }
+.required-task-flag-tone { color: var(--required-task) !important; }
+.tone-grunts {
+  color: var(--grunts) !important;
+  --henchman-fill: var(--grunts-fill);
+}
+.tone-bruisers {
+  color: var(--bruisers) !important;
+  --henchman-fill: var(--bruisers-fill);
+}
+.tone-thieves {
+  color: var(--thieves) !important;
+  --henchman-fill: var(--thieves-fill);
+}
+.tone-killers {
+  color: var(--killers) !important;
+  --henchman-fill: var(--killers-fill);
+}
+.reward-tone-money { color: var(--money); }
+.reward-tone-influence { color: var(--influence); }
+.reward-tone-grunts {
+  color: var(--grunts);
+  --henchman-fill: var(--grunts-fill);
+}
+
+:is(
+  .tone-grunts,
+  .tone-bruisers,
+  .tone-thieves,
+  .tone-killers,
+  .reward-tone-grunts
+) .ui-icon,
+.ui-icon:is(
+  .tone-grunts,
+  .tone-bruisers,
+  .tone-thieves,
+  .tone-killers
+) {
+  fill: var(--henchman-fill);
+  fill-opacity: 1;
+}
+
+.game-shell {
+  position: relative;
+  width: 440px;
+  height: 100dvh;
+  min-height: 580px;
+  margin: 0 auto;
+  overflow: hidden;
+  background: #11100e;
+  box-shadow: 0 0 80px rgba(0,0,0,.65);
+}

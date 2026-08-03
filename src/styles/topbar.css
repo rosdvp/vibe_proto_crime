@@ -1,0 +1,57 @@
+.topbar {
+  position: absolute;
+  z-index: 40;
+  inset: 0 0 auto;
+  height: 81px;
+  border-bottom: 1px solid var(--line);
+  background: rgba(20,19,17,.98);
+  box-shadow: 0 7px 24px rgba(0,0,0,.32);
+}
+.topbar:has(.resource-pulse) { z-index: 110; }
+.topbar-main {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  height: 50px;
+  border-bottom: 1px solid var(--line);
+}
+.brand-block {
+  display: grid;
+  align-content: center;
+  height: 100%;
+  padding: 0 14px;
+}
+.brand-block span { color: var(--acid); font-size: 15px; font-weight: 950; letter-spacing: .06em; }
+.brand-block b { color: var(--muted); font-size: 6px; letter-spacing: .14em; }
+.money-resource {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 100%;
+  padding: 0 15px;
+  color: var(--money);
+  border-left: 1px solid var(--line);
+}
+.money-resource .ui-icon { width: 18px; height: 18px; }
+.money-resource b { font-size: 17px; line-height: 18px; }
+.money-resource .money-balance { color: var(--ink); }
+.money-resource .income-rate { color: var(--money); }
+.henchmen-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 1px;
+  width: max-content;
+  max-width: 100%;
+  background: var(--line);
+}
+.henchman-badge {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: max-content;
+  padding: 6px 12px;
+  background: #1b1a17;
+}
+.henchman-badge .ui-icon { width: 18px; height: 18px; }
+.henchman-badge b { color: var(--ink); font-size: 17px; line-height: 18px; }
+.henchman-badge.locked { color: #605d55; background: #24221e; }

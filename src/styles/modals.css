@@ -1,0 +1,10 @@
+.modal-backdrop {
+  position: absolute;
+  z-index: 100;
+  inset: 81px 0 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(7,7,6,.86);
+  backdrop-filter: blur(4px);
+}

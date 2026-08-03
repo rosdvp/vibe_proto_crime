@@ -8,6 +8,7 @@
     "build": "npm run typecheck && vite build",
     "preview": "vite preview",
     "simulate": "tsx scripts/balance-sim.ts",
+    "test": "node --import tsx --test tests/game.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {

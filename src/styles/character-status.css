@@ -1,0 +1,50 @@
+.character-visual {
+  position: relative;
+  overflow: hidden;
+}
+.character-visual > .character-portrait {
+  width: 100%;
+  height: 100%;
+}
+.character-visual.is-busy > .character-portrait {
+  filter: brightness(.38) grayscale(.3);
+}
+.character-visual.is-busy > .character-radar {
+  filter: brightness(.35) grayscale(.35);
+}
+.character-status {
+  position: absolute;
+  z-index: 5;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 7px 20px;
+  color: #f0d181;
+  text-align: center;
+  text-shadow: 0 1px 5px #000;
+  pointer-events: none;
+}
+.character-status__time {
+  font-size: 27px;
+  font-weight: 900;
+  line-height: 1;
+}
+.character-status__activity,
+.character-status__label {
+  margin-top: 3px;
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 1;
+  text-transform: uppercase;
+}
+.required-result-portrait .character-status {
+  padding: 5px 3px;
+}
+.required-result-portrait .character-status__time {
+  font-size: 19px;
+}
+.required-result-portrait .character-status__activity {
+  font-size: 8px;
+}

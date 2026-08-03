@@ -1,0 +1,79 @@
+.boss-screen {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  background: #171613;
+  user-select: none;
+}
+.boss-scene-house,
+.boss-scene-car,
+.boss-scene-vince,
+.boss-scene-girlfriend { position: absolute; pointer-events: none; }
+.boss-scene-house { z-index: 0; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center top; }
+.boss-scene-house--tier-1 { top: calc(-1 * var(--boss-house-tier-one-offset)); bottom: auto; height: calc(100% + var(--boss-house-tier-one-offset)); }
+.boss-scene-shade { position: absolute; z-index: 1; inset: 0; background: linear-gradient(rgba(8,8,7,.08), rgba(8,8,7,.04) 43%, rgba(8,8,7,.76)); pointer-events: none; }
+.boss-scene-vince { z-index: 3; bottom: 88px; left: -8px; width: 210px; height: 78%; object-fit: contain; object-position: center bottom; filter: drop-shadow(8px 8px 12px rgba(0,0,0,.7)); }
+.boss-scene-car { z-index: 2; right: -48px; bottom: 150px; width: 315px; max-height: 40%; object-fit: contain; filter: drop-shadow(8px 10px 9px rgba(0,0,0,.72)); }
+.boss-scene-girlfriend { z-index: 4; bottom: 150px; left: 33%; width: 160px; height: 72%; object-fit: contain; object-position: center bottom; filter: drop-shadow(8px 8px 12px rgba(0,0,0,.7)); }
+.boss-scene-house.tier-transition,
+.boss-scene-car.tier-transition,
+.boss-scene-girlfriend.tier-transition { animation: boss-tier-reveal .7s cubic-bezier(.2,.8,.2,1); }
+@keyframes boss-tier-reveal {
+  0% { opacity: 0; filter: brightness(2) blur(10px); transform: scale(1.08); }
+  55% { opacity: 1; filter: brightness(1.35) blur(1px); }
+  100% { filter: brightness(1) blur(0); transform: scale(1); }
+}
+.boss-hold-zone { position: absolute; z-index: 5; bottom: 80px; left: 50%; display: grid; justify-items: center; transform: translateX(-50%); }
+.boss-hold-limit { position: absolute; bottom: calc(100% + 24px); display: none; align-items: center; gap: 8px; width: max-content; padding: 8px 12px; color: var(--red); border: 1px solid rgba(239,91,91,.75); background: #4a1f22; box-shadow: 0 6px 18px rgba(0,0,0,.42); font-size: 18px; font-weight: 950; letter-spacing: .06em; text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000; }
+.boss-hold-limit.is-visible { display: inline-flex; }
+.boss-hold-limit .ui-icon { width: 25px; height: 25px; color: var(--red); fill: #6d252d; }
+.boss-hold-limit.is-pulsing { animation: boss-hold-limit-pulse .55s ease-in-out infinite; }
+@keyframes boss-hold-limit-pulse {
+  0%, 100% { transform: scale(1); filter: brightness(1); }
+  50% { transform: scale(1.12); filter: brightness(1.4) drop-shadow(0 0 8px rgba(239,91,91,.65)); }
+}
+.boss-hold { position: relative; display: grid; place-items: center; width: 112px; height: 112px; padding: 0; color: #f4f1e8; border: 0; border-radius: 50%; background: rgba(17,16,14,.78); box-shadow: 0 8px 28px rgba(0,0,0,.6); cursor: pointer; touch-action: none; }
+.boss-hold svg { position: absolute; inset: 4px; width: 104px; height: 104px; transform: rotate(-90deg); }
+.boss-hold circle { fill: none; stroke-width: 8; }
+.boss-hold-track { stroke: rgba(214,208,195,.2); }
+.boss-hold-fill { stroke: var(--acid); stroke-linecap: round; filter: drop-shadow(0 0 5px rgba(215,219,87,.55)); transition: stroke-dashoffset .22s linear; }
+.boss-hold.is-holding .boss-hold-fill { transition: none; }
+.boss-hold strong { position: relative; z-index: 1; font-size: 10px; letter-spacing: .08em; }
+.boss-hold.is-holding { transform: scale(.98); box-shadow: 0 0 24px rgba(215,219,87,.2); }
+.boss-hold.is-limit { cursor: not-allowed; }
+.boss-item-buttons { position: absolute; z-index: 6; bottom: 12px; left: 50%; display: flex; gap: 12px; transform: translateX(-50%); }
+.boss-item-buttons button { position: relative; display: grid; place-items: center; width: 56px; height: 56px; padding: 0; color: var(--ink); border: 1px solid rgba(214,208,195,.34); background: rgba(20,19,17,.94); box-shadow: 0 7px 18px rgba(0,0,0,.46); cursor: pointer; }
+.boss-item-buttons button:hover:not(:disabled) { color: var(--acid); border-color: rgba(215,219,87,.7); background: #29291d; }
+.boss-item-buttons button.locked { color: #77746c; border-color: rgba(119,116,108,.24); background: rgba(35,34,31,.94); cursor: default; }
+.boss-item-buttons .ui-icon { width: 26px; height: 26px; }
+.boss-item-attention-indicator,
+.boss-hold-attention-indicator { position: absolute; z-index: 2; top: -10px; right: -10px; width: 25px; height: 25px; }
+.boss-item-attention-indicator b,
+.boss-hold-attention-indicator b { font-size: 17px; }
+.boss-hold.is-holding .boss-hold-attention-indicator { display: none; }
+.boss-hold-reward { position: fixed; z-index: 160; display: inline-flex; align-items: center; gap: 7.5px; color: var(--grunts); font-size: 27px; font-weight: 950; opacity: 0; transform: translate(-50%, 15px) scale(.65); pointer-events: none; }
+.boss-hold-reward span { text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000; }
+.boss-hold-reward.is-visible { opacity: 1; transform: translate(-50%, -48px) scale(1); transition: opacity .5s ease, transform .5s cubic-bezier(.2,1.4,.4,1); }
+.boss-hold-reward.is-flying { opacity: .2; transform: translate(calc(-50% + var(--reward-x)), var(--reward-y)) scale(.35); transition: opacity .65s ease-in, transform .65s cubic-bezier(.5,0,1,.5); }
+.boss-hold-reward .ui-icon { width: 33px; height: 33px; filter: drop-shadow(1px 0 #000) drop-shadow(-1px 0 #000) drop-shadow(0 1px #000) drop-shadow(0 -1px #000); }
+.boss-upgrade-backdrop { z-index: 120; }
+.boss-upgrade-modal { position: relative; width: 100%; max-width: 390px; padding: 24px 18px 18px; border: 1px solid #5c5548; background: #211f1b; box-shadow: 0 24px 70px rgba(0,0,0,.72); }
+.boss-upgrade-kicker { color: var(--territory-accent); font-size: 9px; font-weight: 950; letter-spacing: .15em; }
+.boss-upgrade-modal h2 { margin: 4px 0 0; font-size: 28px; text-transform: uppercase; }
+.boss-upgrade-level { margin-top: 20px; font-size: 11px; font-weight: 900; }
+.boss-tier-progress { height: 8px; margin-top: 6px; overflow: hidden; background: #34312b; }
+.boss-tier-progress i { display: block; height: 100%; background: var(--acid); transition: width .3s ease; }
+.boss-effect-list { display: grid; gap: 6px; margin: 18px -18px 0; }
+.boss-effect-row { display: flex; align-items: center; justify-content: space-between; min-height: 59.8px; padding: 10.4px 23.4px; border-left: 3px solid var(--acid); background: #171613; }
+.boss-effect-row span { display: inline-flex; align-items: center; gap: 7.8px; max-width: 58%; color: var(--ink); font-size: 13px; font-weight: 900; line-height: 1.25; }
+.boss-effect-row span .ui-icon { width: 26px; height: 26px; flex: 0 0 auto; color: var(--grunts); fill: var(--grunts-fill); }
+.boss-effect-row strong { color: var(--acid); font-size: 19.5px; white-space: nowrap; }
+.boss-effect-row strong i { color: var(--muted); font-style: normal; }
+.boss-upgrade-purchase,
+.boss-upgrade-max { width: 100%; min-height: 54px; margin-top: 18px; border: 1px solid rgba(114,201,145,.65); }
+.boss-upgrade-purchase { display: grid; place-items: center; padding: 0 15px; color: #edf5ee; background: #315f43; cursor: pointer; }
+.boss-upgrade-purchase:hover:not(.unavailable) { background: #3b7651; }
+.boss-upgrade-purchase.unavailable { color: #77746c; background: #34332f; cursor: default; }
+.boss-upgrade-purchase strong { display: inline-flex; align-items: center; justify-content: center; gap: 5px; font-size: 16.5px; font-weight: 950; text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000; }
+.boss-upgrade-purchase strong .ui-icon { width: 20px; height: 20px; color: var(--money); filter: drop-shadow(1px 0 #000) drop-shadow(-1px 0 #000) drop-shadow(0 1px #000) drop-shadow(0 -1px #000); }
+.boss-upgrade-max { display: grid; place-items: center; color: var(--acid); background: #292721; font-size: 11px; font-weight: 950; }

@@ -1,0 +1,157 @@
+.character-portrait {
+  position: relative;
+  width: 68px;
+  height: 78px;
+  overflow: hidden;
+  isolation: isolate;
+  border: 1px solid rgba(214,173,85,.55);
+  background:
+    linear-gradient(145deg, rgba(255,255,255,.08), transparent 45%),
+    hsl(var(--avatar-hue) 24% 15%);
+}
+.character-portrait::after {
+  position: absolute;
+  content: "";
+  inset: auto 8% 8% 8%;
+  height: 8%;
+  background: hsl(var(--avatar-hue) 64% 68%);
+  opacity: .62;
+}
+.character-portrait--vince {
+  background: radial-gradient(circle at 50% 28%, #34352f, #141611 72%);
+}
+.character-portrait--vince::after { display: none; }
+.character-portrait img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transform: scale(2.3);
+  transform-origin: 50% 14%;
+}
+.character-portrait__shape {
+  position: absolute;
+  display: block;
+  background: hsl(var(--avatar-hue) 45% 52%);
+  filter: saturate(.72);
+}
+.character-portrait__shape--one {
+  top: 15%;
+  left: 17%;
+  width: 66%;
+  height: 63%;
+  clip-path: polygon(50% 0, 98% 28%, 84% 88%, 50% 100%, 12% 86%, 0 28%);
+}
+.character-portrait__shape--two {
+  top: 26%;
+  left: 30%;
+  width: 40%;
+  height: 38%;
+  border-radius: 50%;
+  background: hsl(calc(var(--avatar-hue) + 48deg) 43% 28%);
+}
+.character-portrait__shape--three {
+  top: 34%;
+  left: 39%;
+  width: 22%;
+  height: 22%;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  background: hsl(calc(var(--avatar-hue) + 120deg) 58% 67%);
+}
+.character-portrait__line {
+  position: absolute;
+  top: 68%;
+  left: 22%;
+  width: 56%;
+  height: 3px;
+  background: rgba(245,234,206,.7);
+  transform: rotate(-12deg);
+}
+.character-portrait--variant-1 .character-portrait__shape--one { transform: rotate(25deg); }
+.character-portrait--variant-1 .character-portrait__shape--two,
+.character-portrait--variant-4 .character-portrait__shape--two {
+  border-radius: 0;
+  transform: rotate(45deg);
+}
+.character-portrait--variant-2 .character-portrait__shape--one {
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+}
+.character-portrait--variant-2 .character-portrait__shape--three {
+  border-radius: 50%;
+  clip-path: none;
+}
+.character-portrait--variant-3 .character-portrait__shape--one {
+  clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
+}
+.character-portrait--variant-3 .character-portrait__line { top: 28%; transform: rotate(18deg); }
+.character-portrait--variant-4 .character-portrait__shape--one {
+  border-radius: 50% 50% 10% 10%;
+  clip-path: none;
+}
+.character-portrait--variant-5 .character-portrait__shape--one {
+  clip-path: polygon(0 10%, 100% 0, 82% 100%, 16% 84%);
+}
+.character-portrait--variant-5 .character-portrait__shape--three { transform: rotate(180deg); }
+
+.character-radar {
+  position: absolute;
+  z-index: 3;
+  bottom: 0;
+  left: 0;
+  width: 39px;
+  height: 39px;
+  padding: 2px;
+  background: rgba(15,17,14,.92);
+}
+.character-radar__frame {
+  fill: rgba(214,208,195,.06);
+  stroke: rgba(214,208,195,.42);
+  stroke-width: 1;
+}
+.character-radar__value {
+  fill: rgba(215,219,87,.28);
+  stroke: var(--acid);
+  stroke-width: 1.5;
+}
+
+.family-hire {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 50px;
+  color: #e6f4e8;
+  border: 1px solid rgba(114,201,145,.65);
+  background: #315f43;
+  cursor: pointer;
+}
+.family-hire:hover:not(.unavailable) { background: #3b7651; }
+.family-hire.has-attention { animation: family-hire-attention 1.15s ease-in-out infinite; }
+@keyframes family-hire-attention {
+  0%, 100% { filter: brightness(1); box-shadow: 0 0 0 rgba(228,184,63,0); }
+  50% { filter: brightness(1.22); box-shadow: 0 0 18px rgba(228,184,63,.58); }
+}
+.family-hire.unavailable { background: #343432; }
+.family-hire > .ui-icon { width: 19px; height: 19px; }
+.family-hire strong { font-size: 14.3px; letter-spacing: .06em; }
+.family-hire span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--money);
+  font-size: 12px;
+  font-weight: 950;
+}
+.family-hire span .ui-icon { width: 15px; height: 15px; }
+
+.family-card.has-attention { position: relative; }
+.character-attention-indicator {
+  position: absolute;
+  z-index: 4;
+  top: 6px;
+  right: 6px;
+  width: 25px;
+  height: 25px;
+}
+.character-attention-indicator b { font-size: 17px; }
