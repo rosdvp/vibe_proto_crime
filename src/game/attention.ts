@@ -119,7 +119,6 @@ export function advanceAttentionTimers(state: GameState, deltaMs: number): void 
 export function hasBossAttention(state: GameState): boolean {
   return state.attention.bossTutorialStage === "visit-boss" ||
     state.attention.bossTutorialStage === "buy-house" ||
-    state.attention.bossTutorialStage === "use-hold" ||
     state.attention.bossItemIds.length > 0;
 }
 

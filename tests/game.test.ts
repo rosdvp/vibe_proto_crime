@@ -10,17 +10,20 @@ import {
   CONFIG,
   GANG_RECRUITMENTS,
   TERRITORIES,
+  THREATS,
   WEED_FARM_INTRO_TASK,
   WEED_FARM_REQUIRED_TASKS,
   WEED_SHOP_INTRO_TASK,
   WEED_SHOP_REQUIRED_TASKS,
 } from "../src/config.ts";
 import {
+  advanceIncome,
   advanceTime,
   advanceAttentionTimers,
   addServiceCheatCharacterXp,
   addServiceCheatHenchmen,
   addServiceCheatMoney,
+  autoAssignCharacters,
   assignTerritoryManager,
   canPurchaseTerritoryUpgrade,
   canFireCharacter,
@@ -44,7 +47,6 @@ import {
   getBossHoldDurationMs,
   getBossItemTier,
   getBossTaskSpeedBonus,
-  failExpiredThreat,
   fireCharacter,
   gangRecruitmentSlotOptions,
   gangRecruitmentSlotSymbols,
@@ -65,11 +67,9 @@ import {
   makeTerritoryTaskCost,
   prepareWeedShopForCapture,
   purchaseTerritoryUpgrade,
-  refreshTrainingStartMoneyCost,
   rollGangRecruitmentReward,
   rollBossHoldReward,
   rollTerritoryTaskReward,
-  rollThreatConsequence,
   rollThreatMapPosition,
   startRequiredTask,
   startGangRecruitment,
@@ -85,8 +85,12 @@ import {
   upgradeCharacter,
   upgradeBossItem,
   unlockServiceGangScreen,
+  unlockServiceOpportunities,
   unlockServiceSquadScreen,
   neutralizeThreat,
+  replaceExpiredThreat,
+  requiredTaskSuccessChance,
+  threatSuccessChance,
   unlockThreats,
 } from "../src/game.ts";
 import type { CharacterStatId, RandomSource } from "../src/types.ts";
@@ -94,6 +98,7 @@ import {
   createRadarTrajectory,
   isPointInsideRadarPolygon,
   radarPolygonPoints,
+  renderRequiredTaskRadar,
 } from "../src/ui/task-radar.ts";
 import { attentionIndicator, requirementBadges, requiredTaskRewardRows } from "../src/ui/task-components.ts";
 import { renderCharacterModal, renderGang, renderHireModal } from "../src/ui/gang.ts";
@@ -104,6 +109,7 @@ import { renderSquad } from "../src/ui/squad.ts";
 import { renderThreatModal } from "../src/ui/threats.ts";
 import { renderBottomNav, renderTopBar } from "../src/ui/topbar.ts";
 import { renderBoss, renderBossUpgradeModal } from "../src/ui/boss.ts";
+import { isBossHoldScreen, renderBossHold } from "../src/ui/boss-hold.ts";
 import { renderManagerModal, renderTrainingModal } from "../src/ui/territory-management.ts";
 import { createUiState } from "../src/ui/types.ts";
 import { renderServiceControls } from "../src/ui/service-controls.ts";
@@ -117,6 +123,61 @@ function seededRandom(seed = 1): RandomSource {
     return value / 0x100000000;
   };
 }
+
+test("автовыбор находит минимальный состав с максимальным шансом", () => {
+  const state = createNewState(seededRandom());
+  const template = state.characters[0]!;
+  const character = (id: string, stat: number) => ({
+    ...structuredClone(template),
+    id,
+    name: id,
+    isBoss: id === "low",
+    stats: {
+      strength: stat,
+      agility: stat,
+      intellect: stat,
+      charisma: stat,
+      composure: stat,
+    },
+  });
+  state.characters = [character("low", 1), character("mid", 2), character("high", 3)];
+  const task = WEED_FARM_REQUIRED_TASKS.find((item) => item.slots === 3)!;
+
+  const selected = autoAssignCharacters(
+    state,
+    task.slots,
+    (ids) => requiredTaskSuccessChance(state, task, ids),
+    () => 0,
+  );
+
+  assert.deepEqual(selected, ["mid", "high"]);
+  assert.equal(requiredTaskSuccessChance(state, task, selected), 1);
+
+  unlockThreats(state, () => 0);
+  const opportunitySelected = autoAssignCharacters(
+    state,
+    CONFIG.threatCharacterSlots,
+    (ids) => threatSuccessChance(state, ids),
+    () => 0,
+  );
+  assert.deepEqual(opportunitySelected, ["high"]);
+});
+
+test("автовыбор исключает недоступных персонажей и случайно разрешает равенство", () => {
+  const state = createNewState(seededRandom());
+  const template = state.characters[0]!;
+  state.characters = ["first", "busy", "last"].map((id) => ({
+    ...structuredClone(template),
+    id,
+    name: id,
+    isBoss: id === "first",
+    injuryRemainingMs: id === "busy" ? 10_000 : 0,
+  }));
+
+  const selected = autoAssignCharacters(state, 1, () => 1, () => 0.99);
+
+  assert.deepEqual(selected, ["last"]);
+});
 
 test("публичные ресурсы учитывают базовый путь размещения", () => {
   assert.equal(
@@ -181,7 +242,7 @@ test("индикаторы нижней панели скрываются на �
   assert.doesNotMatch(currentNavigation, /nav-ready-indicator/);
 });
 
-test("индикатор нижней кнопки босса появляется раз в пять минут и сбрасывается открытием экрана", () => {
+test("индикатор нижней кнопки босса появляется раз в минуту и сбрасывается открытием экрана", () => {
   const state = createNewState(seededRandom());
   state.money = 1_000;
   state.territories[0]!.completedRequiredTaskIds.push(WEED_SHOP_INTRO_TASK.id);
@@ -203,7 +264,9 @@ test("индикатор нижней кнопки босса появляетс
   dismissBossUpgradeAttention(state);
   assert.deepEqual(state.attention.bossItemIds, []);
   state.attention.bossTutorialStage = "use-hold";
-  assert.match(renderBottomNav(state, ui), /open-boss[^>]*has-attention/);
+  ui.screen = "boss";
+  assert.match(renderBottomNav(state, ui), /open-map[^>]*has-attention/);
+  assert.doesNotMatch(renderBottomNav(state, ui), /open-boss[^>]*has-attention/);
   state.attention.bossTutorialStage = "complete";
   advanceAttentionTimers(
     state,
@@ -233,7 +296,7 @@ test("кнопки вещей босса показывают внимание �
   assert.doesNotMatch(renderBoss(state, ui), /boss-item-attention-indicator/);
 });
 
-test("карточка персонажа всегда показывает повышение, а нижняя кнопка повторяет его через пять минут", () => {
+test("карточка персонажа всегда показывает повышение, а нижняя кнопка повторяет его через минуту", () => {
   const state = createNewState(seededRandom());
   const character = state.characters[0]!;
   const nextLevel = character.level + 1;
@@ -287,12 +350,36 @@ test("обучение босса последовательно открыва�
   upgradeBossItem(state, "house");
   assert.equal(state.attention.bossTutorialStage, "use-hold");
   screen = renderBoss(state, ui);
-  assert.match(screen, /boss-hold-attention-indicator/);
+  assert.doesNotMatch(screen, /class="boss-hold/);
+  assert.match(renderMap(state), /boss-hold-attention-indicator/);
   assert.equal((screen.match(/data-action="open-boss-upgrade"/g) || []).length, 3);
 
   finishFirstBossHold(state);
   assert.equal(state.attention.bossTutorialStage, "complete");
-  assert.doesNotMatch(renderBoss(state, ui), /boss-hold-attention-indicator/);
+  assert.doesNotMatch(renderMap(state), /boss-hold-attention-indicator/);
+});
+
+test("карта и банда показывают две кнопки одного холда без переноса обучения на кнопку банды", () => {
+  const state = createNewState(seededRandom());
+  const ui = createUiState();
+  state.attention.bossTutorialStage = "complete";
+  state.bossHoldProgress = 0.42;
+  state.serviceUnlockedScreens.gang = true;
+
+  const hold = renderBossHold(state);
+  assert.ok(renderMap(state).includes(hold));
+  assert.ok(renderGang(state, ui).includes(hold));
+  assert.match(renderGang(state, ui), /gang-screen has-boss-hold/);
+  assert.equal(isBossHoldScreen("map"), true);
+  assert.equal(isBossHoldScreen("gang"), true);
+  assert.equal(isBossHoldScreen("squad"), false);
+  assert.equal(isBossHoldScreen("boss"), false);
+
+  state.attention.bossTutorialStage = "use-hold";
+  ui.screen = "gang";
+  const navigation = renderBottomNav(state, ui);
+  assert.match(navigation, /open-map[^>]*has-attention/);
+  assert.doesNotMatch(navigation, /open-gang[^>]*has-attention/);
 });
 
 test("индикатор внимания использует жёлтый круг с восклицательным знаком", () => {
@@ -314,8 +401,14 @@ test("«Перепрятать деньги» использует полови�
   });
 });
 
-test("угроза действует десять минут", () => {
-  assert.equal(CONFIG.threatDurationSeconds, 10 * 60);
+test("возможность действует три минуты и имеет десять вариантов прежней сложности", () => {
+  assert.equal(CONFIG.threatDurationSeconds, 3 * 60);
+  assert.equal(THREATS.length, 10);
+  const requirementSets = THREATS.map((item) => JSON.stringify(item.requirements));
+  assert.equal(new Set(requirementSets).size, 5);
+  new Set(requirementSets).forEach((requirements) => {
+    assert.equal(requirementSets.filter((item) => item === requirements).length, 2);
+  });
 });
 
 test("карта не показывает счётчик запущенных задач территории", () => {
@@ -359,6 +452,10 @@ test("анимация холда не откладывает начислени
   );
   assert.doesNotMatch(animationSource, /state\.henchmen\.grunts\s*[+]?=/);
   assert.match(mainSource, /const reward = collectBossHoldReward\(state\);/);
+  assert.ok(
+    animationSource.indexOf("requestAnimationFrame") <
+      animationSource.indexOf("const revealTimer = setTimeout"),
+  );
 });
 
 test("экраны босса, отряда и банды открываются на отдельных этапах магазина", () => {
@@ -436,7 +533,6 @@ test("уровни вещей ускоряют только новые зада�
 
   const territory = state.territories[0]!;
   territory.captured = true;
-  territory.trainingMoneyCost = 300;
   assert.deepEqual(startTraining(state, territory.id, "boss"), { ok: true });
   const training = state.tasks.find((task) => task.kind === "training")!;
   assert.equal(
@@ -493,7 +589,9 @@ test("экран босса показывает Кэролайн, её улуч
   assert.match(screen, /house-tier-0\.png/);
   assert.match(screen, /car-tier-0\.png/);
   assert.match(screen, /vince-full\.png/);
-  assert.match(screen, /УДЕРЖИВАЙ/);
+  assert.doesNotMatch(screen, /УДЕРЖИВАЙ/);
+  state.attention.bossTutorialStage = "complete";
+  assert.match(renderBossHold(state), /УДЕРЖИВАЙ/);
   assert.doesNotMatch(screen, /boss-hold-speed/);
   assert.match(screen, /data-item="house"/);
   assert.match(screen, /data-item="car"/);
@@ -508,7 +606,7 @@ test("экран босса показывает Кэролайн, её улуч
   assert.doesNotMatch(screen, /<span>Дом<\/span>/);
 
   state.henchmen.grunts = CONFIG.henchmanLimits.grunts;
-  const limitScreen = renderBoss(state, ui);
+  const limitScreen = renderBossHold(state);
   assert.match(limitScreen, /boss-hold-limit is-visible/);
   assert.match(limitScreen, /ЛИМИТ[\s\S]*data-lucide="bolt"[\s\S]*ДОСТИГНУТ/);
   assert.match(limitScreen, /aria-label="Лимит шестерок достигнут"/);
@@ -592,7 +690,7 @@ test("активные зелёные игровые CTA используют о
 
 test("анимация награды холда увеличена и отодвинута от кольца на 50%", () => {
   const styles = readFileSync(
-    new URL("../src/styles/boss.css", import.meta.url),
+    new URL("../src/styles/hold.css", import.meta.url),
     "utf8",
   );
   assert.match(styles, /boss-hold-reward \{[^}]*font-size: 27px/);
@@ -605,11 +703,11 @@ test("анимация награды холда увеличена и отод�
   assert.match(styles, /boss-hold-limit-pulse[\s\S]*scale\(1\.12\)/);
   assert.match(
     styles,
-    /boss-hold-limit \{[^}]*background: #4a1f22;[^}]*font-size: 18px/,
+    /boss-hold-limit \{[^}]*bottom: calc\(100% \+ 12px\);[^}]*padding: 4px 6px;[^}]*background: #4a1f22;[^}]*font-size: 9px/,
   );
   assert.match(
     styles,
-    /boss-hold-limit \.ui-icon \{[^}]*color: var\(--red\); fill: #6d252d/,
+    /boss-hold-limit \.ui-icon \{[^}]*width: 12\.5px; height: 12\.5px;[^}]*color: var\(--red\); fill: #6d252d/,
   );
 });
 
@@ -632,6 +730,7 @@ test("кнопки расхода в модальных окнах остают�
   requiredUi.requiredTaskCharacterIds = [""];
   const requiredModal = renderRequiredTaskModal(requiredState, requiredUi);
 
+  assert.match(requiredModal, /data-action="auto-assign-required-characters">[^]*data-lucide="refresh-cw"[^]*<span>АВТО<\/span>/);
   assert.match(requiredModal, /data-action="start-required-task"/);
   assert.doesNotMatch(
     requiredModal,
@@ -651,7 +750,8 @@ test("кнопки расхода в модальных окнах остают�
     trainingModal,
     /data-action="confirm-training"[^>]*disabled/,
   );
-  assert.match(trainingModal, /class="action-cost money-tone"/);
+  assert.match(trainingModal, /class="single-action">НАЧАТЬ/);
+  assert.doesNotMatch(trainingModal, /action-cost|circle-dollar-sign/);
 });
 
 test("экраны банды и отряда не показывают удалённые подзаголовки", () => {
@@ -699,6 +799,7 @@ test("служебная панель содержит новую игру с в
   assert.match(controls, /data-action="new-game-skip-intro">Новая игра без вступления/);
   assert.match(controls, /data-action="unlock-gang-screen">Разблокировать банды/);
   assert.match(controls, /data-action="unlock-squad-screen">Разблокировать отряд/);
+  assert.match(controls, /data-action="unlock-opportunities">Разблокировать возможности/);
   assert.match(controls, /data-action="pre-capture-shop">Предзахват магазина/);
   assert.match(controls, /data-action="capture-shop">Захват магазина/);
   assert.match(controls, /data-action="cheat-money">Чит на 1000 денег/);
@@ -738,6 +839,13 @@ test("служебные кнопки независимо и повторно �
   unlockServiceSquadScreen(state);
   assert.equal(isSquadUnlocked(state), true);
   assert.deepEqual(state.unlockedHenchmen, []);
+  assert.ok(state.territories.every((territory) => territory.completedRequiredTaskIds.length === 0));
+
+  assert.equal(unlockServiceOpportunities(state, () => 0), true);
+  const opportunityId = state.activeThreat!.id;
+  assert.equal(unlockServiceOpportunities(state, () => 0.9), false);
+  assert.equal(state.activeThreat!.id, opportunityId);
+  assert.equal(state.activeThreat!.remainingMs, CONFIG.threatDurationSeconds * 1000);
   assert.ok(state.territories.every((territory) => territory.completedRequiredTaskIds.length === 0));
 });
 
@@ -822,7 +930,7 @@ test("служебный захват мгновенно выполняет вс
   assert.deepEqual(state, snapshot);
 });
 
-test("первая угроза появляется сразу после успеха задания «Перепрятать деньги»", () => {
+test("первая возможность появляется сразу после успеха задания «Перепрятать деньги»", () => {
   const state = createNewState(seededRandom());
   unlockCoreLoop(state);
   state.territories[0]!.completedRequiredTaskIds.push(
@@ -841,41 +949,52 @@ test("первая угроза появляется сразу после ус�
   assert.equal(state.threatCooldownRemainingMs, null);
 });
 
-test("последствие угрозы разменяет ровно 5 шестерок между несколькими разблокированными типами", () => {
-  const state = createNewState(seededRandom());
-  state.unlockedHenchmen = ["grunts", "bruisers", "thieves"];
-  const rolls = [0, 0.55, 0.99];
-  const consequence = rollThreatConsequence(state, () => rolls.shift() || 0);
-
-  assert.deepEqual(consequence, {
-    money: 30,
-    moneyGruntUnits: 1,
-    henchmen: { bruisers: 1, thieves: 1 },
-  });
-});
-
-test("позиция угрозы случайна, ограничена картой и не пересекает магазин", () => {
+test("позиция возможности случайна, ограничена картой и не пересекает территории в новых позициях", () => {
   const first = rollThreatMapPosition(() => 0);
   const second = rollThreatMapPosition(() => 0.999);
 
+  assert.deepEqual(
+    TERRITORIES.map(({ id, mapYPercent }) => ({ id, mapYPercent })),
+    [
+      { id: "weed_shop", mapYPercent: 7 },
+      { id: "weed_farm", mapYPercent: 29 },
+      { id: "bar", mapYPercent: 52 },
+    ],
+  );
+
   assert.notDeepEqual(first, second);
-  [first, second].forEach(({ mapXPercent, mapYPercent }) => {
+  const positions = [first, second, ...Array.from(
+    { length: 100 },
+    (_, seed) => rollThreatMapPosition(seededRandom(seed + 1)),
+  )];
+  positions.forEach(({ mapXPercent, mapYPercent }) => {
     assert.ok(mapXPercent >= CONFIG.threatMapMinXPercent);
     assert.ok(mapXPercent <= CONFIG.threatMapMaxXPercent);
     assert.ok(mapYPercent >= CONFIG.threatMapMinYPercent);
     assert.ok(mapYPercent <= CONFIG.threatMapMaxYPercent);
-    assert.ok(mapYPercent >= 21);
+    const overlapsTerritory = TERRITORIES.some((territory) =>
+      mapXPercent < territory.mapXPercent + CONFIG.threatMapTerritoryWidthPercent &&
+      mapXPercent + CONFIG.threatMapCardWidthPercent > territory.mapXPercent &&
+      mapYPercent < territory.mapYPercent + CONFIG.threatMapTerritoryHeightPercent &&
+      mapYPercent + CONFIG.threatMapCardHeightPercent > territory.mapYPercent
+    );
+    assert.equal(overlapsTerritory, false);
   });
 });
 
-test("успешная нейтрализация убирает угрозу и запускает двухминутный перерыв", () => {
+test("успешное прохождение возможности выдаёт награды и запускает минутный перерыв", () => {
   const state = createNewState(seededRandom());
   unlockThreats(state, () => 0);
+  const moneyBefore = state.money;
+  const gruntsBefore = state.henchmen.grunts;
 
   assert.deepEqual(neutralizeThreat(state, ["boss"], () => 0), { ok: true });
   assert.equal(state.activeThreat, null);
   assert.equal(state.threatCooldownRemainingMs, CONFIG.threatSpawnDelaySeconds * 1000);
   assert.equal(state.characters[0]!.xp, 1);
+  assert.equal(state.money, moneyBefore + CONFIG.opportunityMoneyReward);
+  assert.equal(state.henchmen.grunts, gruntsBefore + CONFIG.opportunityGruntsReward);
+  assert.equal(CONFIG.threatSpawnDelaySeconds, 60);
 
   closeCompletion(state);
   advanceTime(state, CONFIG.threatSpawnDelaySeconds * 1000 - 1, () => 0);
@@ -884,7 +1003,7 @@ test("успешная нейтрализация убирает угрозу и
   assert.ok(state.activeThreat);
 });
 
-test("провал нейтрализации травмирует персонажа, но оставляет угрозу активной", () => {
+test("неудача возможности травмирует персонажа, но оставляет её активной", () => {
   const state = createNewState(seededRandom());
   unlockThreats(state, () => 0);
   const threatId = state.activeThreat!.id;
@@ -897,37 +1016,46 @@ test("провал нейтрализации травмирует персон�
   assert.equal(state.completions[0]?.kind === "threat" && state.completions[0].success, false);
 });
 
-test("истёкшая угроза не списывает ресурсы до показа результата и не уводит их в минус", () => {
+test("истёкшая возможность молча и сразу заменяется новой без списаний", () => {
   const state = createNewState(seededRandom());
-  state.unlockedHenchmen = ["grunts"];
   state.money = 10;
   state.henchmen.grunts = 2;
-  unlockThreats(state, () => 0.9);
-  state.activeThreat!.consequence = {
-    money: 50,
-    moneyGruntUnits: 1,
-    henchmen: { grunts: 5 },
-  };
+  unlockThreats(state, () => 0);
+  const expiredId = state.activeThreat!.id;
 
-  advanceTime(state, CONFIG.threatDurationSeconds * 1000);
+  advanceTime(state, CONFIG.threatDurationSeconds * 1000, () => 0.9);
   assert.equal(state.money, 10);
   assert.equal(state.henchmen.grunts, 2);
-  assert.deepEqual(failExpiredThreat(state), { ok: true });
-  assert.equal(state.money, 0);
-  assert.equal(state.henchmen.grunts, 0);
-  assert.equal(state.completions[0]?.kind, "threat-expired");
-  assert.equal(state.threatCooldownRemainingMs, CONFIG.threatSpawnDelaySeconds * 1000);
+  assert.ok(state.activeThreat);
+  assert.notEqual(state.activeThreat!.id, expiredId);
+  assert.equal(state.activeThreat!.remainingMs, CONFIG.threatDurationSeconds * 1000);
+  assert.equal(state.completions.length, 0);
+  assert.equal(state.threatCooldownRemainingMs, null);
 });
 
-test("карточка и окно угрозы показывают таймер, два слота и красные последствия", () => {
+test("открытая возможность замирает на нуле, остаётся доступной и заменяется после закрытия", () => {
   const state = createNewState(seededRandom());
-  state.unlockedHenchmen = ["grunts"];
   unlockThreats(state, () => 0);
-  state.activeThreat!.consequence = {
-    money: 30,
-    moneyGruntUnits: 1,
-    henchmen: { grunts: 2 },
-  };
+  const heldId = state.activeThreat!.id;
+
+  advanceTime(state, CONFIG.threatDurationSeconds * 1000, () => 0.9, false, true);
+  advanceTime(state, 10_000, () => 0.9, false, true);
+  assert.equal(state.activeThreat?.id, heldId);
+  assert.equal(state.activeThreat?.remainingMs, 0);
+  assert.deepEqual(neutralizeThreat(state, ["boss"], () => 0), { ok: true });
+
+  const closingState = createNewState(seededRandom());
+  unlockThreats(closingState, () => 0);
+  const expiredId = closingState.activeThreat!.id;
+  advanceTime(closingState, CONFIG.threatDurationSeconds * 1000, () => 0.9, false, true);
+  assert.equal(replaceExpiredThreat(closingState, () => 0.5), true);
+  assert.notEqual(closingState.activeThreat?.id, expiredId);
+  assert.equal(closingState.activeThreat?.remainingMs, CONFIG.threatDurationSeconds * 1000);
+});
+
+test("карточка и окно возможности показывают синий радиальный таймер, два слота и награды", () => {
+  const state = createNewState(seededRandom());
+  unlockThreats(state, () => 0);
   const ui = createUiState();
   ui.threatOpen = true;
   ui.threatCharacterIds = ["", ""];
@@ -939,46 +1067,49 @@ test("карточка и окно угрозы показывают тайме�
   assert.doesNotMatch(map, /\$/);
   assert.match(map, /style="left:[\d.]+%;top:[\d.]+%"/);
   assert.match(map, /data-threat-timer/);
+  assert.match(map, /data-opportunity-progress/);
+  const opportunityStyles = readFileSync("src/styles/threats.css", "utf8");
+  assert.match(opportunityStyles, /\.map-threat \{[^}]*width: 60px;[^}]*height: 60px;/);
+  assert.match(opportunityStyles, /\.map-threat b \{[^}]*font-size: 14px;/);
   assert.equal((modal.match(/data-action="open-threat-selector"/g) || []).length, 2);
-  assert.match(modal, /ПОСЛЕДСТВИЯ/);
-  assert.match(modal, /НЕЙТРАЛИЗОВАТЬ УГРОЗУ/);
-  assert.match(modal, /class="single-action">НЕЙТРАЛИЗОВАТЬ УГРОЗУ/);
-  assert.match(modal, /threat-consequence-row/);
-  assert.match(modal, /class="money-tone"/);
-  assert.match(modal, /class="tone-grunts"/);
+  assert.match(modal, /data-action="auto-assign-threat-characters">[^]*data-lucide="refresh-cw"[^]*<span>АВТО<\/span>/);
+  assert.match(modal, /ВОЗМОЖНОСТЬ/);
+  assert.match(modal, /НАГРАДЫ/);
+  assert.match(modal, /ИСПОЛЬЗОВАТЬ ВОЗМОЖНОСТЬ/);
+  assert.match(modal, new RegExp(`\\+${CONFIG.opportunityMoneyReward}`));
+  assert.match(modal, new RegExp(`\\+${CONFIG.opportunityGruntsReward}`));
+  assert.match(modal, /opportunity-reward money-tone/);
+  assert.match(modal, /opportunity-reward tone-grunts/);
+  assert.doesNotMatch(opportunityStyles, /\.opportunity-reward\s*\{[^}]*background:/);
+  const taskStyles = readFileSync("src/styles/tasks.css", "utf8");
+  assert.match(taskStyles, /\.required-reward-row \{[^}]*background: #171613;/);
+  assert.match(taskStyles, /\.required-reward-row\.tone-grunts \{[^}]*border-left-color: var\(--grunts\);/);
 });
 
-test("окно проваленной по таймеру угрозы показывает все заявленные последствия без паутинки и персонажей", () => {
+test("селектор заданий не показывает подзаголовок и пустую карточку", () => {
   const state = createNewState(seededRandom());
-  state.unlockedHenchmen = ["grunts"];
   unlockThreats(state, () => 0);
-  state.money = 10;
-  state.henchmen.grunts = 1;
-  state.activeThreat!.consequence = {
-    money: 50,
-    moneyGruntUnits: 1,
-    henchmen: { grunts: 4 },
-  };
-  state.activeThreat!.remainingMs = 0;
-  failExpiredThreat(state);
-
-  const modal = renderCompletionModal(state, createUiState());
-  assert.match(modal, /УГРОЗА ПРОВАЛЕНА/);
-  assert.match(modal, /ПОСЛЕДСТВИЯ/);
-  assert.match(modal, /−50/);
-  assert.match(modal, /−4/);
-  assert.doesNotMatch(modal, /required-result-radar/);
-  assert.doesNotMatch(modal, /required-result-crew/);
+  const ui = createUiState();
+  ui.threatOpen = true;
+  ui.threatCharacterIds = ["boss", ""];
+  ui.threatSelectorSlot = 0;
+  const modal = renderThreatModal(state, ui);
+  assert.doesNotMatch(modal, /Выберите персонажа|>Пусто</);
+  assert.match(modal, /required-selector-person is-selected/);
+  const styles = readFileSync("src/styles/tasks.css", "utf8");
+  assert.match(styles, /grid-template-columns: repeat\(4,minmax\(0,86px\)\)/);
+  assert.match(styles, /selector-open \.required-start-button/);
+  assert.match(styles, /selector-open \.required-auto-button/);
 });
 
-test("барабаны вербовки полностью останавливаются на 1, 1.5 и 2 секундах", () => {
+test("барабаны вербовки полностью останавливаются на 0.5, 1 и 1.5 секундах", () => {
   const firstStop =
     CONFIG.recruitmentFirstStopStartDelayMs + CONFIG.recruitmentStopDurationMs;
   const secondStop =
     firstStop + CONFIG.recruitmentBetweenStopsMs + CONFIG.recruitmentStopDurationMs;
   const thirdStop =
     secondStop + CONFIG.recruitmentBetweenStopsMs + CONFIG.recruitmentStopDurationMs;
-  assert.deepEqual([firstStop, secondStop, thirdStop], [1000, 1500, 2000]);
+  assert.deepEqual([firstStop, secondStop, thirdStop], [500, 1000, 1500]);
 });
 
 test("новая игра начинается с ВИНСОМ и лимитом отряда 1", () => {
@@ -1170,7 +1301,6 @@ test("персонажа можно уволить с подтверждение
 
   const territory = state.territories[0]!;
   territory.captured = true;
-  territory.trainingMoneyCost = 0;
   assert.deepEqual(startTraining(state, territory.id, character.id), { ok: true });
   assert.equal(canFireCharacter(state, character.id), "Персонаж занят");
   assert.match(
@@ -1491,12 +1621,12 @@ test("сбор абсолютного контроля захватывает т
   assert.equal(canStartTerritoryTask(state, "weed_shop", "raid"), "Территория захвачена");
 });
 
-test("менеджером становится только свободный не-босс с нужной характеристикой", () => {
+test("менеджером магазина становится любой свободный не-босс без требования характеристики", () => {
   const state = createNewState(seededRandom());
   const territory = state.territories[0]!;
   territory.captured = true;
   const manager = generateCharacterCandidates([], seededRandom(7))[0]!;
-  manager.stats.charisma = 5;
+  manager.stats.charisma = 0;
   state.characters.push(manager);
 
   assert.equal(
@@ -1513,7 +1643,7 @@ test("менеджером становится только свободный 
   );
 });
 
-test("тренировка списывает деньги, занимает персонажа и повышает харизму после сбора", () => {
+test("тренировка запускается бесплатно, занимает персонажа и повышает харизму после сбора", () => {
   const state = createNewState(seededRandom());
   state.territories[0]!.captured = true;
   state.money = 1500;
@@ -1522,7 +1652,7 @@ test("тренировка списывает деньги, занимает п�
   assert.equal(canStartTraining(state, "weed_shop", "boss"), null);
   assert.deepEqual(startTraining(state, "weed_shop", "boss"), { ok: true });
   const training = state.tasks[0]!;
-  assert.equal(state.money, 1200);
+  assert.equal(state.money, 1500);
   assert.equal(getCharacterStatus(state, state.characters[0]!).type, "training");
   assert.equal(canSpeedUpTask(state, training), null);
   assert.equal(canStartTraining(state, "weed_shop", "boss"), "Тренировка уже идёт");
@@ -1534,7 +1664,7 @@ test("тренировка списывает деньги, занимает п�
   assert.equal(state.completions[0]?.kind, "training");
 });
 
-test("цены тренировки фиксируются и обновляются только в заданные моменты", () => {
+test("запуск тренировки остаётся бесплатным, а цена ускорения обновляется после оплаты", () => {
   const state = createNewState(seededRandom());
   const territory = state.territories[0]!;
   territory.captured = true;
@@ -1542,33 +1672,29 @@ test("цены тренировки фиксируются и обновляют
   territory.upgradeLevel = 1;
   state.money = 5000;
 
-  refreshTrainingStartMoneyCost(state, "weed_shop");
   assert.equal(getTotalIncomePerSecond(state), 1.5);
-  assert.equal(territory.trainingMoneyCost, 450);
 
   territory.upgradeLevel = 2;
   assert.equal(getTotalIncomePerSecond(state), 2);
-  assert.equal(territory.trainingMoneyCost, 450);
   assert.deepEqual(startTraining(state, "weed_shop", "boss"), { ok: true });
 
   const training = state.tasks[0]!;
-  assert.equal(state.money, 4550);
+  assert.equal(state.money, 5000);
   assert.equal(training.trainingSpeedupMoneyCost, 200);
   territory.upgradeLevel = 3;
   assert.equal(getTotalIncomePerSecond(state), 2.5);
   assert.equal(training.trainingSpeedupMoneyCost, 200);
 
   assert.deepEqual(speedUpTask(state, training.id), { ok: true });
-  assert.equal(state.money, 4350);
+  assert.equal(state.money, 4800);
   assert.equal(training.trainingSpeedupMoneyCost, 250);
   assert.equal(
     training.remainingMs,
-    (CONFIG.territoryTrainingDurationSeconds - CONFIG.speedupSeconds) * 1000,
+    (CONFIG.territoryTrainingDurationSeconds - CONFIG.trainingSpeedupSeconds) * 1000,
   );
 
   advanceTime(state, training.remainingMs);
   assert.deepEqual(collectTask(state, training.id), { ok: true });
-  assert.equal(territory.trainingMoneyCost, 750);
 });
 
 test("улучшение магазина покупается по уровням и увеличивает доход", () => {
@@ -1613,7 +1739,7 @@ test("улучшение магазина проверяет стоимость 
 test("захваченный магазин показывает менеджера и тренировку вместо влияния и заданий", () => {
   const state = createNewState(seededRandom());
   state.territories[0]!.captured = true;
-  state.money = state.territories[0]!.trainingMoneyCost;
+  state.money = 0;
   const ui = createUiState();
   ui.territoryId = "weed_shop";
   const territory = renderTerritoryModal(state, ui);
@@ -1627,7 +1753,7 @@ test("захваченный магазин показывает менедже�
   assert.doesNotMatch(territory, /Харизма 5/);
   assert.match(territory, /Тренировки/);
   assert.match(territory, /Курсы работы с клиентами/);
-  assert.match(territory, /НАЧАТЬ ЗА/);
+  assert.match(territory, /class="single-action">НАЧАТЬ/);
   assert.match(territory, /Улучшения/);
   assert.match(territory, /Добавить стеллажи/);
   assert.match(territory, /УР\. 0\/3/);
@@ -1652,8 +1778,15 @@ test("захваченный магазин показывает менедже�
   ui.managerOpen = true;
   const managerModal = renderManagerModal(state, ui);
   assert.match(managerModal, /ВЫБОР МЕНЕДЖЕРА/i);
-  assert.match(managerModal, /ХАРИЗМА 5/i);
+  assert.doesNotMatch(managerModal, /БЕЗ ТРЕБОВАНИЙ К ХАРАКТЕРИСТИКАМ|management-requirement|management-character-stat/i);
   assert.doesNotMatch(managerModal, /data-character="boss"/);
+  state.territories.find((territory) => territory.id === "weed_farm")!.captured = true;
+  state.characters.push(generateCharacterCandidates([], seededRandom(11))[0]!);
+  ui.territoryId = "weed_farm";
+  const farmManagerModal = renderManagerModal(state, ui);
+  assert.match(farmManagerModal, /ТРЕБУЕТСЯ[\s\S]*ЛОВКОСТЬ 5/i);
+  assert.match(farmManagerModal, /management-character-stat/);
+  ui.territoryId = "weed_shop";
   ui.managerOpen = false;
   ui.trainingOpen = true;
   assert.match(renderTrainingModal(state, ui), /НАЧАЛО ТРЕНИРОВКИ/i);
@@ -1664,7 +1797,7 @@ test("захваченный магазин показывает менедже�
   const activeTraining = renderTerritoryModal(state, ui);
   assert.match(activeTraining, /class="gang-speed/);
   assert.match(activeTraining, /data-action="speed-up"/);
-  assert.match(activeTraining, /30С ЗА/);
+  assert.match(activeTraining, /60С ЗА/);
 });
 
 test("сводка незахваченной территории показывает влияние сверху и прогресс всех ключевых задач", () => {
@@ -1746,7 +1879,7 @@ test("стоимость налёта и контроля равновероят
   assert.deepEqual(territoryTaskRequirementOptions(["grunts"]), [{ grunts: 3 }]);
 });
 
-test("ферма и бар используют базовую стоимость 5 шестерок и увеличенную длительность", () => {
+test("магазин, ферма и бар используют длительности дополнительных заданий 1, 3 и 4 минуты", () => {
   const unlocked = ["grunts", "bruisers", "thieves", "killers"] as const;
   assert.deepEqual(territoryTaskCostOptions("raid", [...unlocked], 5), [
     { moneyCostGruntUnits: 0, requirements: { grunts: 5 } },
@@ -1769,13 +1902,25 @@ test("ферма и бар используют базовую стоимост�
   state.territories.find((territory) => territory.id === "weed_farm")!.unlocked = true;
   state.territories.find((territory) => territory.id === "bar")!.unlocked = true;
   state.henchmen.grunts = 20;
+  assert.deepEqual(startTerritoryTask(state, "weed_shop", "raid", () => 0), { ok: true });
   assert.deepEqual(startTerritoryTask(state, "weed_farm", "raid", () => 0), { ok: true });
   assert.deepEqual(startTerritoryTask(state, "bar", "raid", () => 0), { ok: true });
+  const shopTask = state.tasks.find((task) => task.territoryId === "weed_shop" && task.kind === "raid")!;
   const farmTask = state.tasks.find((task) => task.territoryId === "weed_farm" && task.kind === "raid")!;
   const barTask = state.tasks.find((task) => task.territoryId === "bar" && task.kind === "raid")!;
+  assert.equal(shopTask.durationMs, 60_000);
   assert.equal(farmTask.durationMs, 180_000);
   assert.equal(barTask.durationMs, 240_000);
   assert.equal(territoryTaskSpeedupCost("grunts"), 2);
+});
+
+test("вербовка громил, воров и киллеров длится одну минуту", () => {
+  assert.deepEqual(
+    (["bruisers", "thieves", "killers"] as const).map(
+      (type) => GANG_RECRUITMENTS[type].durationSeconds,
+    ),
+    [60, 60, 60],
+  );
 });
 
 test("денежный курс шестерки использует доход за 30 секунд с минимумом 1 в секунду", () => {
@@ -1790,6 +1935,29 @@ test("денежный курс шестерки использует доход
   assert.equal(getTotalIncomePerSecond(state), 2);
   assert.equal(henchmanMoneyConversionCost(state), 60);
   assert.equal(henchmanMoneyConversionCost(state, 3), 180);
+});
+
+test("пассивный доход начисляется за полные игровые секунды даже при открытом результате", () => {
+  const state = createNewState(seededRandom());
+  const territory = state.territories[0]!;
+  territory.captured = true;
+  territory.manager = structuredClone(state.characters[0]!);
+  territory.upgradeLevel = 1;
+  const moneyBefore = state.money;
+
+  advanceTime(state, 999);
+  assert.equal(state.money, moneyBefore);
+  advanceTime(state, 1);
+  assert.equal(state.money, moneyBefore + 1.5);
+
+  state.completions.push({} as (typeof state.completions)[number]);
+  const elapsedBefore = state.elapsedSeconds;
+  advanceTime(state, 2_000);
+  assert.equal(state.money, moneyBefore + 4.5);
+  assert.equal(state.elapsedSeconds, elapsedBefore);
+
+  advanceIncome(state, 10_000);
+  assert.equal(state.money, moneyBefore + 19.5);
 });
 
 test("контроль списывает денежную часть стоимости по актуальному курсу", () => {
@@ -1848,6 +2016,8 @@ test("ускорение налёта стоит 2 шестерки или 1 п�
 
   assert.deepEqual(startTerritoryTask(state, "weed_shop", "raid", () => 0), { ok: true });
   const active = state.tasks[0]!;
+  active.durationMs = 180_000;
+  active.remainingMs = 180_000;
   assert.equal(active.speedupHenchmanType, "grunts");
   const gruntsBefore = state.henchmen.grunts;
   assert.deepEqual(speedUpTask(state, active.id, () => 0.5), { ok: true });
@@ -1909,7 +2079,7 @@ test("первая ключевая задача тратит 5 шестерок
   state.henchmen.grunts = CONFIG.requiredTaskSpeedupGruntCost;
   assert.deepEqual(speedUpTask(state, active.id), { ok: true });
   assert.equal(state.henchmen.grunts, 0);
-  assert.equal(active.remainingMs, (task.durationSeconds - CONFIG.speedupSeconds) * 1000);
+  assert.equal(active.remainingMs, (task.durationSeconds - CONFIG.taskSpeedupSeconds) * 1000);
 });
 
 test("ключевые задачи имеют индивидуальные стоимости и не дают доход", () => {
@@ -1926,7 +2096,7 @@ test("ключевые задачи имеют индивидуальные ст
       { money: 0, henchmen: { grunts: 10 }, unlock: null, characterLimit: 2, special: null },
       { money: 0, henchmen: { grunts: 10 }, unlock: "bruisers", characterLimit: null, special: null },
       { money: 0, henchmen: { grunts: 5, bruisers: 3 }, unlock: null, characterLimit: 3, special: null },
-      { money: 1000, henchmen: { bruisers: 10 }, unlock: null, characterLimit: null, special: "absolute-control" },
+      { money: 300, henchmen: { bruisers: 10 }, unlock: null, characterLimit: null, special: "absolute-control" },
     ],
   );
 });
@@ -2359,6 +2529,43 @@ test("траектория шарика отражается не меньше �
   });
 });
 
+test("анимация шарика ждёт явного запуска после рендера", () => {
+  const requirements = WEED_SHOP_REQUIRED_TASKS[0]!.requirements;
+  const radar = renderRequiredTaskRadar(
+    requirements,
+    requirements,
+    { outcome: "success", roll: 0.25, complete: false },
+  );
+
+  assert.match(radar, /<animateMotion begin="indefinite"/);
+});
+
+test("этапы результата и барабаны начинают отсчёт после кадра рендера", () => {
+  const mainSource = readFileSync("src/main.ts", "utf8");
+  const resultStyles = readFileSync("src/styles/results.css", "utf8");
+
+  assert.match(
+    mainSource,
+    /function mountRecruitmentResultAnimation[\s\S]*requestAnimationFrame[\s\S]*recruitmentResultTimer = setTimeout/,
+  );
+  assert.match(
+    mainSource,
+    /resultModal\.classList\.add\("is-animating"\)[\s\S]*motion\.beginElementAt/,
+  );
+  assert.match(
+    resultStyles,
+    /required-result-modal\.is-animating \.required-result-stamp[^}]*--required-result-elapsed/,
+  );
+  assert.match(
+    resultStyles,
+    /required-result-modal\.is-animating \.required-result-crew[^}]*--required-result-elapsed/,
+  );
+  assert.match(
+    resultStyles,
+    /required-result-modal\.is-animating \.required-result-final[^}]*--required-result-elapsed/,
+  );
+});
+
 test("ферма и бар открываются последовательно и показывают уведомление новой территории", () => {
   const state = createNewState(seededRandom());
   assert.deepEqual(
@@ -2501,6 +2708,7 @@ test("начальная задача фермы открывает её доп�
 });
 
 test("«Уважение племени Команчи» требует менеджера магазина раньше влияния", () => {
+  assert.equal(WEED_FARM_REQUIRED_TASKS[0]!.slots, 2);
   const state = createNewState(seededRandom());
   const shop = state.territories.find((territory) => territory.id === "weed_shop")!;
   const farm = state.territories.find((territory) => territory.id === "weed_farm")!;

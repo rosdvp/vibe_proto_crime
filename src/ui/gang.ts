@@ -32,6 +32,7 @@ import {
   taskTime,
 } from "./task-components.ts";
 import type { UiState } from "./types.ts";
+import { renderBossHold } from "./boss-hold.ts";
 import { renderRequiredTaskRadar } from "./task-radar.ts";
 
 const EMPTY_CHARACTER_STATS = Object.fromEntries(
@@ -124,9 +125,11 @@ function characterStats(
 }
 
 export function renderGang(state: GameState, ui: UiState): string {
-  return `<section class="gang-screen">
+  const hold = renderBossHold(state);
+  return `<section class="gang-screen ${hold ? "has-boss-hold" : ""}">
     <div class="screen-title"><h1>Банда</h1></div>
     <div class="gang-list">${HENCHMEN.filter((item) => item.id !== "grunts").map((item) => gangCard(state, ui, item.id)).join("")}</div>
+    ${hold}
   </section>`;
 }
 

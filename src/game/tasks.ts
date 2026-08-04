@@ -49,7 +49,6 @@ import { advanceThreatTime, unlockThreats } from "./threats.ts";
 import {
   captureTerritory,
   completeTraining,
-  refreshTrainingStartMoneyCost,
   trainingSpeedupMoneyCost,
   unlockTerritory,
 } from "./territory-progression.ts";
@@ -903,9 +902,6 @@ export function collectTask(
   }
   state.tasks = state.tasks.filter((item) => item.id !== task.id);
   replaceOfferCost(state, task, rng);
-  if (completion.kind === "training" && completion.territoryId) {
-    refreshTrainingStartMoneyCost(state, completion.territoryId);
-  }
   state.completions.push(completion);
   return { ok: true };
 }
@@ -965,7 +961,11 @@ export function speedUpTask(
 
   task.remainingMs = Math.max(
     0,
-    task.remainingMs - CONFIG.speedupSeconds * 1000,
+    task.remainingMs -
+      (task.kind === "training"
+        ? CONFIG.trainingSpeedupSeconds
+        : CONFIG.taskSpeedupSeconds) *
+        1000,
   );
   if (task.remainingMs > 0 && task.kind === "training") {
     task.trainingSpeedupMoneyCost = trainingSpeedupMoneyCost(state);
@@ -1051,8 +1051,11 @@ export function advanceTime(
   deltaMs: number,
   rng: RandomSource = Math.random,
   bossHoldActive = false,
+  holdExpiredThreat = false,
 ): ActiveTask[] {
-  if (state.completions.length || deltaMs <= 0) return [];
+  if (deltaMs <= 0) return [];
+  advanceIncome(state, deltaMs);
+  if (state.completions.length) return [];
   const runningBefore = new Set(
     state.tasks.filter((task) => task.remainingMs > 0).map((task) => task.id),
   );
@@ -1066,13 +1069,24 @@ export function advanceTime(
       character.injuryRemainingMs - applied,
     );
   });
-  advanceThreatTime(state, applied, rng);
+  advanceThreatTime(state, applied, rng, holdExpiredThreat);
   if (!bossHoldActive) advanceBossAutoRecruitment(state, applied, rng);
   advanceAttentionTimers(state, applied);
   state.elapsedSeconds += applied / 1000;
   return state.tasks.filter(
     (task) => runningBefore.has(task.id) && task.remainingMs <= 0,
   );
+}
+
+export function advanceIncome(state: GameState, deltaMs: number): number {
+  if (deltaMs <= 0) return 0;
+  const accumulatedMs = state.incomeAccrualRemainderMs + deltaMs;
+  const fullSeconds = Math.floor(accumulatedMs / 1000);
+  state.incomeAccrualRemainderMs = accumulatedMs - fullSeconds * 1000;
+  if (fullSeconds <= 0) return 0;
+  const income = getTotalIncomePerSecond(state) * fullSeconds;
+  state.money += income;
+  return income;
 }
 
 export function closeCompletion(state: GameState): void {

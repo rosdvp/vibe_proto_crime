@@ -2,6 +2,7 @@ import { CHARACTER_STATS } from "../config.ts";
 import { getCharacterStatus } from "../game.ts";
 import type { CharacterStats, GameState } from "../types.ts";
 import { characterPortrait, characterVisual } from "./character-components.ts";
+import { icon } from "./icons.ts";
 
 export function assignedTeamStats(
   state: GameState,
@@ -30,6 +31,20 @@ export function assignmentSlot(
   </button>`;
 }
 
+export function assignmentControls(
+  slotCount: number,
+  slots: string,
+  autoAction: string,
+): string {
+  return `<div class="required-assignment-area">
+    <div class="required-assignment-grid" style="--assignment-columns:${slotCount}">
+      <div class="required-assignment-label" style="grid-column:span ${slotCount}">ПЕРСОНАЖИ</div>
+      ${slots}
+    </div>
+    <button class="required-auto-button" data-action="${autoAction}">${icon("refresh-cw")}<span>АВТО</span></button>
+  </div>`;
+}
+
 export function characterAssignmentSelector(
   state: GameState,
   characterIds: string[],
@@ -42,9 +57,7 @@ export function characterAssignmentSelector(
     <button class="required-selector-scrim" data-action="${closeAction}" aria-label="Закрыть выбор персонажа"></button>
     <div class="required-person-selector">
       <div class="required-selector-handle"></div>
-      <div class="required-selector-title"><strong>Выберите персонажа</strong></div>
       <div class="required-selector-grid">
-        <button class="required-selector-person empty" data-action="${selectAction}" data-character=""><span>×</span><small>Пусто</small></button>
         ${state.characters.map((character) => {
           const selectedHere = characterIds[slot] === character.id;
           const selectedElsewhere = characterIds.some(

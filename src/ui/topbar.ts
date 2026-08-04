@@ -76,7 +76,9 @@ export function renderBottomNav(state: GameState, ui: UiState): string {
   const squadHasAttention = squadUnlocked && squadAttention && ui.screen !== "squad";
   const squadButton = `<button ${squadUnlocked ? `data-action="open-squad"` : "disabled"} class="${squadUnlocked ? `${activeClass("squad")} ${squadHasAttention ? "has-attention" : ""}`.trim() : "locked"}" ${ariaCurrent("squad")} title="${squadUnlocked ? "" : "Увеличьте лимит отряда"}">${icon(squadUnlocked ? "shield" : "lock-keyhole")}<span>Отряд</span>${squadHasAttention ? attentionIndicator("nav-ready-indicator") : ""}</button>`;
   const mapHasReady = mapReady && ui.screen !== "map";
-  const mapButton = `<button data-action="open-map" class="${`${activeClass("map")} ${mapHasReady ? "has-ready-result" : ""}`.trim()}" ${ariaCurrent("map")}>${icon("crosshair")}<span>Карта</span>${mapHasReady ? readyIndicator("nav-ready-indicator") : ""}</button>`;
+  const mapHasHoldAttention =
+    state.attention.bossTutorialStage === "use-hold" && ui.screen !== "map";
+  const mapButton = `<button data-action="open-map" class="${`${activeClass("map")} ${mapHasReady ? "has-ready-result" : ""} ${mapHasHoldAttention ? "has-attention" : ""}`.trim()}" ${ariaCurrent("map")}>${icon("crosshair")}<span>Карта</span>${mapHasHoldAttention ? attentionIndicator("nav-ready-indicator") : mapHasReady ? readyIndicator("nav-ready-indicator") : ""}</button>`;
   const bossHasAttention = bossUnlocked && bossAttention && ui.screen !== "boss";
   const bossButton = `<button ${bossUnlocked ? `data-action="open-boss"` : "disabled"} class="${bossUnlocked ? `${activeClass("boss")} ${bossHasAttention ? "has-attention" : ""}`.trim() : "locked"}" ${ariaCurrent("boss")} title="${bossUnlocked ? "" : "Выполните начальное задание магазина"}">${icon(bossUnlocked ? "crown" : "lock-keyhole")}<span>Босс</span>${bossHasAttention ? attentionIndicator("nav-ready-indicator") : ""}</button>`;
   const lockedButton = `<button class="locked" disabled aria-label="Раздел заблокирован">${icon("lock-keyhole")}</button>`;

@@ -421,7 +421,7 @@ export function renderRequiredTaskRadar(
     );
     ball = animation.complete
       ? `<circle cx="${CENTER.x + trajectory.finalOffset.x}" cy="${CENTER.y + trajectory.finalOffset.y}" r="5" class="required-radar__ball" data-collisions="${trajectory.collisions}"></circle>`
-      : `<circle cx="${CENTER.x}" cy="${CENTER.y}" r="5" class="required-radar__ball" data-collisions="${trajectory.collisions}"><animateMotion begin="1s" dur="${DURATION}s" path="${trajectory.path}" keyPoints="${trajectory.keyPoints}" keyTimes="${trajectory.keyTimes}" calcMode="linear" fill="freeze"></animateMotion></circle>`;
+      : `<circle cx="${CENTER.x}" cy="${CENTER.y}" r="5" class="required-radar__ball" data-collisions="${trajectory.collisions}"><animateMotion begin="indefinite" dur="${DURATION}s" path="${trajectory.path}" keyPoints="${trajectory.keyPoints}" keyTimes="${trajectory.keyTimes}" calcMode="linear" fill="freeze"></animateMotion></circle>`;
   }
 
   return `<div class="required-radar ${options.className || ""}" style="--radar-height:${renderedHeight}px" role="img" aria-label="Паутинка характеристик">

@@ -13,7 +13,7 @@ import type {
   RequiredTaskDefinition,
   TerritoryId,
 } from "../types.ts";
-import { assignedTeamStats, assignmentSlot, characterAssignmentSelector } from "./character-assignment.ts";
+import { assignedTeamStats, assignmentControls, assignmentSlot, characterAssignmentSelector } from "./character-assignment.ts";
 import { icon } from "./icons.ts";
 import { renderRequiredTaskRadar } from "./task-radar.ts";
 import { collectButton, moneyBadge, requiredTaskRewardRows, requirementBadges, speedButton, taskProgress, taskTime } from "./task-components.ts";
@@ -98,10 +98,11 @@ export function renderRequiredTaskModal(state: GameState, ui: UiState): string {
       <p class="required-task-description">${task.description}</p>
       <div class="required-task-timing">Идёт ${icon("timer")} ${duration}</div>
       ${renderRequiredTaskRadar(task.requirements, selectedTeamStats)}
-      <div class="required-assignment-grid" style="--assignment-columns:${task.slots}">
-        <div class="required-assignment-label" style="grid-column:span ${task.slots}">ПЕРСОНАЖИ</div>
-        ${ui.requiredTaskCharacterIds.map((id, index) => assignmentSlot(state, id, index, ui.requiredTaskSelectorSlot, "open-required-selector")).join("")}
-      </div>
+      ${assignmentControls(
+        task.slots,
+        ui.requiredTaskCharacterIds.map((id, index) => assignmentSlot(state, id, index, ui.requiredTaskSelectorSlot, "open-required-selector")).join(""),
+        "auto-assign-required-characters",
+      )}
       ${rewards ? `<div class="required-rewards"><div class="required-rewards-title">НАГРАДЫ</div>${rewards}</div>` : ""}
       <button class="required-start-button ${startError ? "unavailable" : ""}" data-action="start-required-task" ${startError ? `title="${startError}"` : ""}>${startContent}</button>
     </section>

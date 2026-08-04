@@ -13,10 +13,12 @@ import {
   dismissCharacterUpgradeAttention,
   dismissGangAttention,
   finishBossIntro,
+  advanceIncome,
   advanceTime,
   addServiceCheatCharacterXp,
   addServiceCheatHenchmen,
   addServiceCheatMoney,
+  autoAssignCharacters,
   assignTerritoryManager,
   canPurchaseTerritoryUpgrade,
   canFireCharacter,
@@ -30,7 +32,6 @@ import {
   collectTask,
   closeCompletion,
   formatRemaining,
-  failExpiredThreat,
   fireCharacter,
   generateCharacterCandidates,
   getBossAutoRecruitmentRate,
@@ -47,7 +48,6 @@ import {
   hireCharacter,
   loadGame,
   resetGame,
-  refreshTrainingStartMoneyCost,
   saveGame,
   speedUpTask,
   startGangRecruitment,
@@ -55,14 +55,18 @@ import {
   startRequiredTask,
   startTerritoryTask,
   startTraining,
+  requiredTaskSuccessChance,
   neutralizeThreat,
+  threatSuccessChance,
   prepareWeedShopForCapture,
   purchaseTerritoryUpgrade,
+  replaceExpiredThreat,
   territoryTaskStartMoneyCost,
   territoryTaskSpeedupCost,
   upgradeCharacter,
   upgradeBossItem,
   unlockServiceGangScreen,
+  unlockServiceOpportunities,
   unlockServiceSquadScreen,
 } from "./game.ts";
 import type {
@@ -91,6 +95,7 @@ import { renderSquad } from "./ui/squad.ts";
 import { renderNewTerritoryModal } from "./ui/new-territory.ts";
 import { renderBottomNav, renderTopBar } from "./ui/topbar.ts";
 import { renderBoss, renderBossUpgradeModal } from "./ui/boss.ts";
+import { isBossHoldScreen } from "./ui/boss-hold.ts";
 import {
   CAPTURE_NARRATIVE_PENDING_KEY,
   getNarrativeBackground,
@@ -133,11 +138,17 @@ let lastTick = performance.now();
 let lastSaveSecond = Math.floor(state.elapsedSeconds);
 let toastTimer: ReturnType<typeof setTimeout> | null = null;
 let requiredResultTimer: ReturnType<typeof setTimeout> | null = null;
+let requiredResultAnimationFrame: number | null = null;
+let requiredResultAnimationStartedAt: number | null = null;
 let recruitmentResultTimer: ReturnType<typeof setTimeout> | null = null;
+let recruitmentResultAnimationFrame: number | null = null;
+let recruitmentResultPhaseStartedAt: number | null = null;
+let recruitmentResultPhaseRemainingMs = 0;
 let bossTierTimer: ReturnType<typeof setTimeout> | null = null;
 let narrativeTypingTimer: ReturnType<typeof setTimeout> | null = null;
 let narrativeTransitionTimer: ReturnType<typeof setTimeout> | null = null;
 const bossRewardTimers = new Set<ReturnType<typeof setTimeout>>();
+const bossRewardFrames = new Set<number>();
 const bossRewardElements = new Set<HTMLElement>();
 let bossHoldFrame: number | null = null;
 let bossHoldPointerId: number | null = null;
@@ -156,11 +167,26 @@ function preloadBossSceneImage(src: string): void {
 preloadBossSceneImage(publicAssetUrl("assets/boss/girlfriend-tier-1.png"));
 preloadBossSceneImage(publicAssetUrl("assets/boss/girlfriend-tier-2.png"));
 
-function clearResultTimers(): void {
+function clearRequiredResultAnimation(): void {
   if (requiredResultTimer) clearTimeout(requiredResultTimer);
   requiredResultTimer = null;
+  if (requiredResultAnimationFrame !== null) {
+    cancelAnimationFrame(requiredResultAnimationFrame);
+  }
+  requiredResultAnimationFrame = null;
+  requiredResultAnimationStartedAt = null;
+}
+
+function clearResultTimers(): void {
+  clearRequiredResultAnimation();
   if (recruitmentResultTimer) clearTimeout(recruitmentResultTimer);
   recruitmentResultTimer = null;
+  if (recruitmentResultAnimationFrame !== null) {
+    cancelAnimationFrame(recruitmentResultAnimationFrame);
+  }
+  recruitmentResultAnimationFrame = null;
+  recruitmentResultPhaseStartedAt = null;
+  recruitmentResultPhaseRemainingMs = 0;
 }
 
 function clearBossInteraction(): void {
@@ -168,6 +194,8 @@ function clearBossInteraction(): void {
   bossTierTimer = null;
   bossRewardTimers.forEach(clearTimeout);
   bossRewardTimers.clear();
+  bossRewardFrames.forEach(cancelAnimationFrame);
+  bossRewardFrames.clear();
   if (bossHoldFrame !== null) cancelAnimationFrame(bossHoldFrame);
   bossHoldFrame = null;
   bossHoldPointerId = null;
@@ -322,16 +350,13 @@ function advanceRecruitmentResult(): void {
     return;
   }
   ui.recruitmentResultStep += 1;
-  render();
-  if (ui.recruitmentResultStep < 6) {
-    const delay = ui.recruitmentResultStep % 2 === 0
+  recruitmentResultPhaseStartedAt = null;
+  recruitmentResultPhaseRemainingMs = ui.recruitmentResultStep < 6
+    ? ui.recruitmentResultStep % 2 === 0
       ? CONFIG.recruitmentBetweenStopsMs
-      : CONFIG.recruitmentStopDurationMs;
-    recruitmentResultTimer = setTimeout(
-      advanceRecruitmentResult,
-      delay,
-    );
-  }
+      : CONFIG.recruitmentStopDurationMs
+    : 0;
+  render();
 }
 
 function prepareCompletionResult(): void {
@@ -343,22 +368,105 @@ function prepareCompletionResult(): void {
   ui.recruitmentResultStep = 0;
   if (completion?.kind === "required" || completion?.kind === "threat") {
     ui.requiredResultId = completion.id;
-    requiredResultTimer = setTimeout(() => {
-      if (ui.requiredResultId !== completion.id) return;
-      ui.requiredResultRevealed = true;
-      render();
-    }, 7350);
   } else if (
     completion?.kind === "gang-recruitment" ||
     completion?.kind === "raid" ||
     completion?.kind === "control"
   ) {
     ui.recruitmentResultId = completion.id;
-    recruitmentResultTimer = setTimeout(
-      advanceRecruitmentResult,
-      CONFIG.recruitmentFirstStopStartDelayMs,
-    );
+    recruitmentResultPhaseRemainingMs = CONFIG.recruitmentFirstStopStartDelayMs;
   }
+}
+
+function mountRecruitmentResultAnimation(): void {
+  const completion = state.completions[0];
+  if (
+    !completion ||
+    !["gang-recruitment", "raid", "control"].includes(completion.kind) ||
+    ui.recruitmentResultId !== completion.id ||
+    ui.recruitmentResultStep >= 6
+  ) {
+    return;
+  }
+  if (recruitmentResultTimer) {
+    clearTimeout(recruitmentResultTimer);
+    recruitmentResultTimer = null;
+    if (recruitmentResultPhaseStartedAt !== null) {
+      recruitmentResultPhaseRemainingMs = Math.max(
+        0,
+        recruitmentResultPhaseRemainingMs -
+          (performance.now() - recruitmentResultPhaseStartedAt),
+      );
+    }
+    recruitmentResultPhaseStartedAt = null;
+  }
+  if (recruitmentResultAnimationFrame !== null) {
+    cancelAnimationFrame(recruitmentResultAnimationFrame);
+  }
+  recruitmentResultAnimationFrame = requestAnimationFrame((now) => {
+    recruitmentResultAnimationFrame = null;
+    const currentCompletion = state.completions[0];
+    if (
+      currentCompletion?.id !== completion.id ||
+      ui.recruitmentResultId !== completion.id ||
+      ui.recruitmentResultStep >= 6
+    ) {
+      return;
+    }
+    recruitmentResultPhaseStartedAt = now;
+    recruitmentResultTimer = setTimeout(() => {
+      recruitmentResultTimer = null;
+      recruitmentResultPhaseStartedAt = null;
+      recruitmentResultPhaseRemainingMs = 0;
+      advanceRecruitmentResult();
+    }, recruitmentResultPhaseRemainingMs);
+  });
+}
+
+function mountRequiredResultAnimation(): void {
+  const completion = state.completions[0];
+  if (
+    !completion ||
+    (completion.kind !== "required" && completion.kind !== "threat") ||
+    ui.requiredResultId !== completion.id ||
+    ui.requiredResultRevealed
+  ) {
+    return;
+  }
+  const motion = app.querySelector<SVGAnimationElement>(
+    ".required-result-radar animateMotion",
+  );
+  const resultModal = motion?.closest<HTMLElement>(".required-result-modal");
+  if (!motion || !resultModal) return;
+  if (requiredResultAnimationFrame !== null) {
+    cancelAnimationFrame(requiredResultAnimationFrame);
+  }
+  requiredResultAnimationFrame = requestAnimationFrame((now) => {
+    requiredResultAnimationFrame = null;
+    const currentCompletion = state.completions[0];
+    if (
+      !motion.isConnected ||
+      !resultModal.isConnected ||
+      currentCompletion?.id !== completion.id ||
+      ui.requiredResultId !== completion.id ||
+      ui.requiredResultRevealed
+    ) {
+      return;
+    }
+    const startedAt = requiredResultAnimationStartedAt ?? now;
+    requiredResultAnimationStartedAt = startedAt;
+    const elapsed = Math.max(0, now - startedAt);
+    resultModal.style.setProperty("--required-result-elapsed", `${elapsed}ms`);
+    resultModal.classList.add("is-animating");
+    motion.beginElementAt((startedAt - now) / 1000);
+    if (requiredResultTimer) return;
+    requiredResultTimer = setTimeout(() => {
+      requiredResultTimer = null;
+      if (ui.requiredResultId !== completion.id) return;
+      ui.requiredResultRevealed = true;
+      render();
+    }, Math.max(0, CONFIG.requiredResultRevealDelayMs - (now - startedAt)));
+  });
 }
 
 function commit(renderAfter = true): void {
@@ -410,17 +518,20 @@ function render(): void {
   )}
   ${renderServiceControls(ui.gameSpeed)}`;
   mountIcons();
+  mountRequiredResultAnimation();
+  mountRecruitmentResultAnimation();
   positionAssignmentSelector();
   scheduleNarrativeTyping();
 }
 
 function positionAssignmentSelector(): void {
   const modal = app.querySelector<HTMLElement>(".required-task-modal.selector-open");
-  const slots = modal?.querySelector<HTMLElement>(".required-assignment-grid");
+  const startButton = modal?.querySelector<HTMLElement>(".required-start-button");
   const selector = app.querySelector<HTMLElement>(".required-person-selector");
-  if (!modal || !slots || !selector) return;
+  if (!modal || !startButton || !selector) return;
   modal.style.removeProperty("--required-selector-shift");
-  const overlap = slots.getBoundingClientRect().bottom - selector.getBoundingClientRect().top + 8;
+  modal.scrollTop = modal.scrollHeight;
+  const overlap = startButton.getBoundingClientRect().bottom - selector.getBoundingClientRect().top + 8;
   if (overlap > 0) {
     modal.style.setProperty("--required-selector-shift", `${-overlap}px`);
   }
@@ -493,36 +604,59 @@ function animateBossHoldReward(reward: number): void {
   document.body.append(rewardElement);
   bossRewardElements.add(rewardElement);
   mountIcons();
-  requestAnimationFrame(() => rewardElement.classList.add("is-visible"));
-  const revealTimer = setTimeout(() => {
-    bossRewardTimers.delete(revealTimer);
+  const revealFrame = requestAnimationFrame(() => {
+    bossRewardFrames.delete(revealFrame);
     if (!rewardElement.isConnected) return;
-    const liveTarget =
-      app.querySelector<HTMLElement>('[data-resource="grunts"]') || target;
-    const rewardRect = rewardElement.getBoundingClientRect();
-    const targetRect = liveTarget.getBoundingClientRect();
-    rewardElement.style.setProperty(
-      "--reward-x",
-      `${targetRect.left + targetRect.width / 2 - (rewardRect.left + rewardRect.width / 2)}px`,
-    );
-    rewardElement.style.setProperty(
-      "--reward-y",
-      `${targetRect.top + targetRect.height / 2 - (rewardRect.top + 48)}px`,
-    );
-    rewardElement.classList.add("is-flying");
-    const flightTimer = setTimeout(() => {
-      bossRewardTimers.delete(flightTimer);
-      rewardElement.remove();
-      bossRewardElements.delete(rewardElement);
-    }, CONFIG.bossHoldRewardFlightMs);
-    bossRewardTimers.add(flightTimer);
-  }, CONFIG.bossHoldRewardRevealMs + CONFIG.bossHoldRewardPauseMs);
-  bossRewardTimers.add(revealTimer);
+    rewardElement.classList.add("is-visible");
+    const revealTimer = setTimeout(() => {
+      bossRewardTimers.delete(revealTimer);
+      if (!rewardElement.isConnected) return;
+      const liveTarget =
+        app.querySelector<HTMLElement>('[data-resource="grunts"]') || target;
+      const rewardRect = rewardElement.getBoundingClientRect();
+      const targetRect = liveTarget.getBoundingClientRect();
+      rewardElement.style.setProperty(
+        "--reward-x",
+        `${targetRect.left + targetRect.width / 2 - (rewardRect.left + rewardRect.width / 2)}px`,
+      );
+      rewardElement.style.setProperty(
+        "--reward-y",
+        `${targetRect.top + targetRect.height / 2 - (rewardRect.top + 48)}px`,
+      );
+      rewardElement.classList.add("is-flying");
+      const flightTimer = setTimeout(() => {
+        bossRewardTimers.delete(flightTimer);
+        rewardElement.remove();
+        bossRewardElements.delete(rewardElement);
+      }, CONFIG.bossHoldRewardFlightMs);
+      bossRewardTimers.add(flightTimer);
+    }, CONFIG.bossHoldRewardRevealMs + CONFIG.bossHoldRewardPauseMs);
+    bossRewardTimers.add(revealTimer);
+  });
+  bossRewardFrames.add(revealFrame);
 }
 
 function syncGruntBalanceVisual(): void {
   const balance = app.querySelector<HTMLElement>('[data-resource="grunts"] b');
   if (balance) balance.textContent = String(state.henchmen.grunts);
+}
+
+function syncGangTaskAffordabilityVisual(): void {
+  if (ui.screen !== "gang") return;
+  app.querySelectorAll<HTMLButtonElement>('[data-action="start-gang-task"]').forEach((button) => {
+    const type = button.dataset.type as HenchmanId;
+    const error = canStartGangRecruitment(state, type);
+    button.classList.toggle("unavailable", Boolean(error));
+    if (error) button.title = error;
+    else button.removeAttribute("title");
+  });
+  app.querySelectorAll<HTMLButtonElement>('.gang-card [data-action="speed-up"]').forEach((button) => {
+    const task = state.tasks.find((item) => item.id === button.dataset.task);
+    const error = task ? canSpeedUpTask(state, task) : "Задача недоступна";
+    button.classList.toggle("unavailable", Boolean(error));
+    if (error) button.title = error;
+    else button.removeAttribute("title");
+  });
 }
 
 function finishBossHold(): void {
@@ -538,6 +672,7 @@ function finishBossHold(): void {
   app.querySelector(".boss-hold-attention-indicator")?.remove();
   updateBossHoldVisual(true);
   syncGruntBalanceVisual();
+  syncGangTaskAffordabilityVisual();
   syncBossHoldLimitVisual();
   saveGame(state);
   animateBossHoldReward(reward);
@@ -545,7 +680,7 @@ function finishBossHold(): void {
 
 function advanceBossHold(now: number): void {
   bossHoldFrame = null;
-  if (bossHoldPointerId === null || ui.screen !== "boss") return;
+  if (bossHoldPointerId === null || !isBossHoldScreen(ui.screen)) return;
   if (isBossHoldLimitReached()) {
     syncBossHoldLimitVisual();
     return;
@@ -632,6 +767,13 @@ function updateTimers(): void {
   });
   app.querySelectorAll<HTMLElement>("[data-threat-timer]").forEach((timer) => {
     timer.textContent = formatRemaining(state.activeThreat?.remainingMs || 0);
+  });
+  app.querySelectorAll<SVGCircleElement>("[data-opportunity-progress]").forEach((circle) => {
+    const radius = Number(circle.getAttribute("r") || 0);
+    const circumference = 2 * Math.PI * radius;
+    const progress = (state.activeThreat?.remainingMs || 0) /
+      (CONFIG.threatDurationSeconds * 1000);
+    circle.style.strokeDashoffset = String(circumference * (1 - progress));
   });
 }
 
@@ -947,8 +1089,7 @@ app.addEventListener("click", (event) => {
   }
   if (action === "open-territory") {
     ui.territoryId = actionElement.dataset.territory as TerritoryId;
-    refreshTrainingStartMoneyCost(state, ui.territoryId);
-    commit();
+    render();
     return;
   }
   if (action === "open-required-manager-territory") {
@@ -958,8 +1099,7 @@ app.addEventListener("click", (event) => {
     ui.gameSpeed = gameSpeed;
     ui.screen = "map";
     ui.territoryId = territoryId;
-    refreshTrainingStartMoneyCost(state, territoryId);
-    commit();
+    render();
     return;
   }
   if (action === "open-manager") {
@@ -1011,11 +1151,6 @@ app.addEventListener("click", (event) => {
   }
   if (action === "open-training") {
     if (!ui.territoryId) return;
-    const territory = state.territories.find((item) => item.id === ui.territoryId);
-    if (!territory || state.money < territory.trainingMoneyCost) {
-      pulseMissingResources(["money"]);
-      return;
-    }
     ui.trainingOpen = true;
     ui.trainingCharacterId = null;
     render();
@@ -1036,13 +1171,6 @@ app.addEventListener("click", (event) => {
     return;
   }
   if (action === "confirm-training") {
-    const territory = ui.territoryId
-      ? state.territories.find((item) => item.id === ui.territoryId)
-      : null;
-    if (!territory || state.money < territory.trainingMoneyCost) {
-      pulseMissingResources(["money"]);
-      return;
-    }
     if (!ui.territoryId || !ui.trainingCharacterId) return;
     const result = startTraining(state, ui.territoryId, ui.trainingCharacterId);
     if (actionError(result)) return;
@@ -1066,7 +1194,11 @@ app.addEventListener("click", (event) => {
     ui.threatOpen = false;
     ui.threatCharacterIds = [];
     ui.threatSelectorSlot = null;
-    render();
+    if (replaceExpiredThreat(state)) {
+      commit();
+    } else {
+      render();
+    }
     return;
   }
   if (action === "open-threat-selector") {
@@ -1088,6 +1220,19 @@ app.addEventListener("click", (event) => {
       if (index === slot) return current === characterId ? "" : characterId;
       return characterId && id === characterId ? "" : id;
     });
+    render();
+    return;
+  }
+  if (action === "auto-assign-threat-characters") {
+    const characterIds = autoAssignCharacters(
+      state,
+      CONFIG.threatCharacterSlots,
+      (ids) => threatSuccessChance(state, ids),
+    );
+    ui.threatCharacterIds = [
+      ...characterIds,
+      ...Array(CONFIG.threatCharacterSlots - characterIds.length).fill(""),
+    ];
     render();
     return;
   }
@@ -1149,6 +1294,22 @@ app.addEventListener("click", (event) => {
       if (index === slot) return current === characterId ? "" : characterId;
       return characterId && id === characterId ? "" : id;
     });
+    render();
+    return;
+  }
+  if (action === "auto-assign-required-characters") {
+    if (!ui.requiredTaskId) return;
+    const task = getRequiredTask(ui.requiredTaskId);
+    if (!task) return;
+    const characterIds = autoAssignCharacters(
+      state,
+      task.slots,
+      (ids) => requiredTaskSuccessChance(state, task, ids),
+    );
+    ui.requiredTaskCharacterIds = [
+      ...characterIds,
+      ...Array(task.slots - characterIds.length).fill(""),
+    ];
     render();
     return;
   }
@@ -1245,8 +1406,7 @@ app.addEventListener("click", (event) => {
       ui.requiredResultId === completion.id &&
       !ui.requiredResultRevealed
     ) {
-      if (requiredResultTimer) clearTimeout(requiredResultTimer);
-      requiredResultTimer = null;
+      clearRequiredResultAnimation();
       ui.requiredResultRevealed = true;
       render();
       return;
@@ -1260,6 +1420,12 @@ app.addEventListener("click", (event) => {
     ) {
       if (recruitmentResultTimer) clearTimeout(recruitmentResultTimer);
       recruitmentResultTimer = null;
+      if (recruitmentResultAnimationFrame !== null) {
+        cancelAnimationFrame(recruitmentResultAnimationFrame);
+      }
+      recruitmentResultAnimationFrame = null;
+      recruitmentResultPhaseStartedAt = null;
+      recruitmentResultPhaseRemainingMs = 0;
       ui.recruitmentResultStep = 6;
       render();
       return;
@@ -1304,6 +1470,10 @@ app.addEventListener("click", (event) => {
     commit();
     return;
   }
+  if (action === "unlock-opportunities") {
+    if (unlockServiceOpportunities(state)) commit();
+    return;
+  }
   if (action === "pre-capture-shop" || action === "capture-shop") {
     const changed = action === "pre-capture-shop"
       ? prepareWeedShopForCapture(state)
@@ -1345,8 +1515,13 @@ setInterval(() => {
   const now = performance.now();
   const realDelta = now - lastTick;
   lastTick = now;
-  if (ui.narrativeKind) return;
   const gameDelta = realDelta * ui.gameSpeed;
+  const moneyBeforeTick = state.money;
+  if (ui.narrativeKind) {
+    advanceIncome(state, gameDelta);
+    if (state.money !== moneyBeforeTick) saveGame(state);
+    return;
+  }
   const injuredBefore = new Set(
     state.characters
       .filter((character) => character.injuryRemainingMs > 0)
@@ -1363,6 +1538,7 @@ setInterval(() => {
     gameDelta,
     Math.random,
     bossHoldPointerId !== null || animateAutoRecruitmentReward,
+    ui.threatOpen,
   );
   const autoRecruitmentRewards = animateAutoRecruitmentReward
     ? advanceBossAutoRecruitment(state, gameDelta, Math.random, true)
@@ -1370,6 +1546,7 @@ setInterval(() => {
   if (autoRecruitmentRewards.length) {
     updateBossHoldVisual(true);
     syncGruntBalanceVisual();
+    syncGangTaskAffordabilityVisual();
     syncBossHoldLimitVisual();
     saveGame(state);
     autoRecruitmentRewards.forEach(animateBossHoldReward);
@@ -1392,25 +1569,9 @@ setInterval(() => {
     commit();
     return;
   }
-  const canShowExpiredThreat =
-    state.activeThreat?.remainingMs === 0 &&
-    ui.screen === "map" &&
-    !ui.territoryId &&
-    !ui.requiredTaskId &&
-    !ui.threatOpen &&
-    !ui.characterId &&
-    !ui.hireOpen &&
-    !state.completions.length;
-  if (canShowExpiredThreat) {
-    if (!actionError(failExpiredThreat(state))) {
-      prepareCompletionResult();
-      commit();
-    }
-    return;
-  }
   updateTimers();
   const currentSecond = Math.floor(state.elapsedSeconds);
-  if (currentSecond !== lastSaveSecond) {
+  if (currentSecond !== lastSaveSecond || state.money !== moneyBeforeTick) {
     lastSaveSecond = currentSecond;
     saveGame(state);
   }

@@ -1,4 +1,4 @@
-import { CHARACTER_LEVEL_XP, CHARACTER_STATS, TERRITORY_TASKS } from "../config.ts";
+import { CHARACTER_LEVEL_XP, CHARACTER_STATS, CONFIG, TERRITORY_TASKS } from "../config.ts";
 import {
   gangRecruitmentSlotSymbols,
   getHenchman,
@@ -18,7 +18,6 @@ import type {
   TerritoryRewardId,
   TerritoryRewardSlot,
   ThreatAttemptCompletion,
-  ThreatExpiredCompletion,
   TrainingCompletion,
 } from "../types.ts";
 import { characterPortrait, characterVisual } from "./character-components.ts";
@@ -26,7 +25,6 @@ import { icon } from "./icons.ts";
 import { renderRequiredTaskRadar } from "./task-radar.ts";
 import { requiredTaskRewardRows } from "./task-components.ts";
 import type { UiState } from "./types.ts";
-import { threatConsequenceRows } from "./threats.ts";
 
 const money = (value: number): string =>
   Math.round(value).toLocaleString("ru-RU");
@@ -278,29 +276,16 @@ function threatResultModal(
   }, { strength: 0, agility: 0, intellect: 0, charisma: 0, composure: 0 });
   return `<div class="modal-backdrop result-backdrop">
     <section class="result-modal required-result-modal threat-result-modal ${revealed ? "is-skipped" : ""}" role="dialog" aria-modal="true" aria-label="Результат: ${item.title}">
-      <div class="required-result-stamp-slot"><div class="required-result-stamp ${item.success ? "success" : "failure"}">${item.success ? "УГРОЗА НЕЙТРАЛИЗОВАНА" : "НЕ УДАЛОСЬ"}</div></div>
+      <div class="required-result-stamp-slot"><div class="required-result-stamp ${item.success ? "success" : "failure"}">${item.success ? "ВОЗМОЖНОСТЬ ИСПОЛЬЗОВАНА" : "НЕ УДАЛОСЬ"}</div></div>
       <h2>${item.title}</h2>
       <div class="required-result-radar">${renderRequiredTaskRadar(threat.requirements, team, { outcome: item.success ? "success" : "failure", roll: item.roll, complete: revealed })}</div>
       ${characterResultCrew(state, item)}
       <div class="required-result-final">
-        <div class="required-result-rewards-title">${item.success ? "РЕЗУЛЬТАТ" : "ПОСЛЕДСТВИЯ"}</div>
-        <div class="required-result-rewards"><div class="required-result-reward ${item.success ? "" : "failure"}"><span>${icon(item.success ? "check" : "rotate-ccw")}Угроза</span><strong>${item.success ? "Нейтрализована" : "Остаётся активной"}</strong></div></div>
-      </div>
-      <button class="continue-button" data-action="close-completion">ПРОДОЛЖИТЬ</button>
-    </section>
-  </div>`;
-}
-
-function expiredThreatResultModal(item: ThreatExpiredCompletion): string {
-  const rows = threatConsequenceRows(item.consequence, true) ||
-    `<div class="required-result-reward threat-consequence-row"><span>${icon("check")}Ресурсы</span><strong>Потерь нет</strong></div>`;
-  return `<div class="modal-backdrop result-backdrop">
-    <section class="result-modal required-result-modal threat-expired-modal is-skipped" role="dialog" aria-modal="true" aria-label="Угроза провалена: ${item.title}">
-      <div class="required-result-stamp-slot"><div class="required-result-stamp failure">УГРОЗА ПРОВАЛЕНА</div></div>
-      <h2>${item.title}</h2>
-      <div class="required-result-final">
-        <div class="required-result-rewards-title">ПОСЛЕДСТВИЯ</div>
-        <div class="required-result-rewards">${rows}</div>
+        <div class="required-result-rewards-title">${item.success ? "НАГРАДЫ" : "РЕЗУЛЬТАТ"}</div>
+        <div class="required-result-rewards">${item.success
+          ? `<div class="required-result-reward"><span>${icon("circle-dollar-sign")}Деньги</span><strong>+${CONFIG.opportunityMoneyReward}</strong></div>
+            <div class="required-result-reward"><span>${icon("bolt")}Шестерки</span><strong>+${CONFIG.opportunityGruntsReward}</strong></div>`
+          : `<div class="required-result-reward failure"><span>${icon("rotate-ccw")}Возможность</span><strong>Остаётся активной</strong></div>`}</div>
       </div>
       <button class="continue-button" data-action="close-completion">ПРОДОЛЖИТЬ</button>
     </section>
@@ -324,7 +309,6 @@ export function renderCompletionModal(state: GameState, ui: UiState): string {
       ui.requiredResultId === item.id && ui.requiredResultRevealed,
     );
   }
-  if (item.kind === "threat-expired") return expiredThreatResultModal(item);
   if (item.kind === "training") return trainingResultModal(state, item);
   if (item.kind === "gang-recruitment" || item.kind === "raid" || item.kind === "control") {
     return slotMachineResultModal(

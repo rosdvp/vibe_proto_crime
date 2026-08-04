@@ -1,7 +1,8 @@
 import { CHARACTER_LEVEL_XP, CONFIG } from "../config.ts";
-import type { GameState } from "../types.ts";
+import type { GameState, RandomSource } from "../types.ts";
 import { getHenchmanLimit } from "./selectors.ts";
 import { markGangAttention } from "./attention.ts";
+import { unlockThreats } from "./threats.ts";
 
 export function addServiceCheatMoney(state: GameState): void {
   state.money += CONFIG.serviceCheatMoney;
@@ -32,4 +33,15 @@ export function unlockServiceGangScreen(state: GameState): void {
 
 export function unlockServiceSquadScreen(state: GameState): void {
   state.serviceUnlockedScreens.squad = true;
+}
+
+export function unlockServiceOpportunities(
+  state: GameState,
+  rng: RandomSource = Math.random,
+): boolean {
+  if (state.activeThreat || state.threatCooldownRemainingMs !== null) {
+    return false;
+  }
+  unlockThreats(state, rng);
+  return state.activeThreat !== null;
 }

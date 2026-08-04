@@ -1,14 +1,12 @@
-import { CHARACTER_STATS, CONFIG, HENCHMEN, TERRITORIES, THREATS } from "../config.ts";
+import { CHARACTER_STATS, CONFIG, TERRITORIES, THREATS } from "../config.ts";
 import type {
   CharacterStats,
   GameState,
-  HenchmanId,
   OperationResult,
   RandomSource,
-  ThreatConsequence,
 } from "../types.ts";
 import { clamp, pick, uid } from "./random.ts";
-import { getCharacterStatus, getTotalIncomePerSecond } from "./selectors.ts";
+import { getCharacterStatus } from "./selectors.ts";
 
 export const getThreat = (definitionId: string) =>
   THREATS.find((threat) => threat.id === definitionId) || null;
@@ -34,11 +32,7 @@ export function rollThreatMapPosition(
   const blockingTerritories = TERRITORIES.filter((territory) =>
     CONFIG.threatMapBlockingTerritoryIds.some((id) => id === territory.id),
   );
-  for (let attempt = 0; attempt < CONFIG.threatMapPositionAttempts; attempt += 1) {
-    const mapXPercent = CONFIG.threatMapMinXPercent +
-      rng() * (CONFIG.threatMapMaxXPercent - CONFIG.threatMapMinXPercent);
-    const mapYPercent = CONFIG.threatMapMinYPercent +
-      rng() * (CONFIG.threatMapMaxYPercent - CONFIG.threatMapMinYPercent);
+  const isSafePosition = (mapXPercent: number, mapYPercent: number): boolean => {
     const threatRect = {
       x: mapXPercent,
       y: mapYPercent,
@@ -49,55 +43,43 @@ export function rollThreatMapPosition(
       rectanglesOverlap(threatRect, {
         x: territory.mapXPercent,
         y: territory.mapYPercent,
-        width: CONFIG.threatMapCardWidthPercent,
-        height: CONFIG.threatMapCardHeightPercent,
+        width: CONFIG.threatMapTerritoryWidthPercent,
+        height: CONFIG.threatMapTerritoryHeightPercent,
       }),
     );
-    if (!overlapsTerritory) return { mapXPercent, mapYPercent };
+    const overlapsHold = rectanglesOverlap(threatRect, {
+      x: CONFIG.threatMapHoldXPercent,
+      y: CONFIG.threatMapHoldYPercent,
+      width: CONFIG.threatMapHoldWidthPercent,
+      height: CONFIG.threatMapHoldHeightPercent,
+    });
+    return !overlapsTerritory && !overlapsHold;
+  };
+  for (let attempt = 0; attempt < CONFIG.threatMapPositionAttempts; attempt += 1) {
+    const mapXPercent = CONFIG.threatMapMinXPercent +
+      rng() * (CONFIG.threatMapMaxXPercent - CONFIG.threatMapMinXPercent);
+    const mapYPercent = CONFIG.threatMapMinYPercent +
+      rng() * (CONFIG.threatMapMaxYPercent - CONFIG.threatMapMinYPercent);
+    if (isSafePosition(mapXPercent, mapYPercent)) return { mapXPercent, mapYPercent };
+  }
+  for (
+    let mapYPercent = CONFIG.threatMapMinYPercent;
+    mapYPercent <= CONFIG.threatMapMaxYPercent;
+    mapYPercent += 1
+  ) {
+    for (
+      let mapXPercent = CONFIG.threatMapMinXPercent;
+      mapXPercent <= CONFIG.threatMapMaxXPercent;
+      mapXPercent += 1
+    ) {
+      if (isSafePosition(mapXPercent, mapYPercent)) {
+        return { mapXPercent, mapYPercent };
+      }
+    }
   }
   return {
     mapXPercent: CONFIG.threatMapMinXPercent,
-    mapYPercent: CONFIG.threatMapMaxYPercent,
-  };
-}
-
-export function rollThreatConsequence(
-  state: GameState,
-  rng: RandomSource = Math.random,
-): ThreatConsequence {
-  let remainingUnits = CONFIG.threatBaseGruntUnits;
-  let moneyGruntUnits = 0;
-  const henchmen: Partial<Record<HenchmanId, number>> = {};
-  while (remainingUnits > 0) {
-    const options: Array<"money" | HenchmanId> = ["money", "grunts"];
-    if (remainingUnits >= CONFIG.territoryTaskGruntsPerTyped) {
-      options.push(
-        ...HENCHMEN.map(({ id }) => id).filter(
-          (id) => id !== "grunts" && state.unlockedHenchmen.includes(id),
-        ),
-      );
-    }
-    const selected = pick(options, rng);
-    if (selected === "money") {
-      moneyGruntUnits += 1;
-      remainingUnits -= 1;
-    } else {
-      henchmen[selected] = (henchmen[selected] || 0) + 1;
-      remainingUnits -= selected === "grunts"
-        ? 1
-        : CONFIG.territoryTaskGruntsPerTyped;
-    }
-  }
-  const unitMoney = Math.ceil(
-    Math.max(
-      CONFIG.henchmanMoneyConversionMinimumIncomePerSecond,
-      getTotalIncomePerSecond(state),
-    ) * CONFIG.henchmanMoneyConversionIncomeSeconds,
-  );
-  return {
-    money: unitMoney * moneyGruntUnits,
-    moneyGruntUnits,
-    henchmen,
+    mapYPercent: CONFIG.threatMapMinYPercent,
   };
 }
 
@@ -107,13 +89,11 @@ export function spawnThreat(
 ): void {
   if (state.activeThreat || !THREATS.length) return;
   const definition = pick(THREATS, rng);
-  const consequence = rollThreatConsequence(state, rng);
   const position = rollThreatMapPosition(rng);
   state.activeThreat = {
     id: uid(),
     definitionId: definition.id,
     remainingMs: CONFIG.threatDurationSeconds * 1000,
-    consequence,
     ...position,
   };
   state.threatCooldownRemainingMs = null;
@@ -153,8 +133,8 @@ export function canNeutralizeThreat(
   state: GameState,
   characterIds: string[],
 ): string | null {
-  if (!state.activeThreat || state.activeThreat.remainingMs <= 0) {
-    return "Угроза уже провалена";
+  if (!state.activeThreat) {
+    return "Возможность уже истекла";
   }
   if (!characterIds.length) return "Выберите персонажа";
   if (
@@ -183,7 +163,7 @@ export function neutralizeThreat(
   if (error) return { error };
   const active = state.activeThreat!;
   const definition = getThreat(active.definitionId);
-  if (!definition) return { error: "Угроза не найдена" };
+  if (!definition) return { error: "Возможность не найдена" };
   const chance = threatSuccessChance(state, characterIds);
   const roll = rng();
   const success = roll <= chance;
@@ -206,6 +186,8 @@ export function neutralizeThreat(
       ?.injuryRemainingMs || 0,
   }));
   if (success) {
+    state.money += CONFIG.opportunityMoneyReward;
+    state.henchmen.grunts += CONFIG.opportunityGruntsReward;
     state.activeThreat = null;
     state.threatCooldownRemainingMs = CONFIG.threatSpawnDelaySeconds * 1000;
   }
@@ -218,48 +200,20 @@ export function neutralizeThreat(
   return { ok: true };
 }
 
-export function failExpiredThreat(state: GameState): OperationResult {
-  const active = state.activeThreat;
-  if (!active || active.remainingMs > 0) return { error: "Угроза ещё активна" };
-  const definition = getThreat(active.definitionId);
-  if (!definition) return { error: "Угроза не найдена" };
-  const appliedHenchmen: ThreatConsequence["henchmen"] = {};
-  HENCHMEN.forEach(({ id }) => {
-    const requested = active.consequence.henchmen[id] || 0;
-    const applied = Math.min(state.henchmen[id], requested);
-    if (applied) appliedHenchmen[id] = applied;
-    state.henchmen[id] -= applied;
-  });
-  const appliedMoney = Math.min(state.money, active.consequence.money);
-  state.money -= appliedMoney;
-  state.completions.push({
-    id: uid(), kind: "threat-expired", threatDefinitionId: definition.id,
-    title: definition.title, territoryId: null,
-    consequence: structuredClone(active.consequence),
-    appliedConsequence: {
-      money: appliedMoney,
-      moneyGruntUnits: active.consequence.money
-        ? active.consequence.moneyGruntUnits * appliedMoney / active.consequence.money
-        : 0,
-      henchmen: appliedHenchmen,
-    },
-    baseStop: 0, finalStop: 0,
-  });
-  state.activeThreat = null;
-  state.threatCooldownRemainingMs = CONFIG.threatSpawnDelaySeconds * 1000;
-  return { ok: true };
-}
-
 export function advanceThreatTime(
   state: GameState,
   deltaMs: number,
   rng: RandomSource = Math.random,
+  holdExpired = false,
 ): void {
   if (state.activeThreat) {
     state.activeThreat.remainingMs = Math.max(
       0,
       state.activeThreat.remainingMs - deltaMs,
     );
+    if (state.activeThreat.remainingMs <= 0 && !holdExpired) {
+      replaceExpiredThreat(state, rng);
+    }
     return;
   }
   if (state.threatCooldownRemainingMs === null) return;
@@ -268,4 +222,14 @@ export function advanceThreatTime(
     state.threatCooldownRemainingMs - deltaMs,
   );
   if (state.threatCooldownRemainingMs <= 0) spawnThreat(state, rng);
+}
+
+export function replaceExpiredThreat(
+  state: GameState,
+  rng: RandomSource = Math.random,
+): boolean {
+  if (!state.activeThreat || state.activeThreat.remainingMs > 0) return false;
+  state.activeThreat = null;
+  spawnThreat(state, rng);
+  return state.activeThreat !== null;
 }

@@ -97,17 +97,10 @@ export interface ThreatDefinition {
   requirements: CharacterStats;
 }
 
-export interface ThreatConsequence {
-  money: number;
-  moneyGruntUnits: number;
-  henchmen: Requirements;
-}
-
 export interface ActiveThreat {
   id: string;
   definitionId: string;
   remainingMs: number;
-  consequence: ThreatConsequence;
   mapXPercent: number;
   mapYPercent: number;
 }
@@ -121,7 +114,6 @@ export interface TerritoryState {
   captured: boolean;
   manager: Character | null;
   upgradeLevel: number;
-  trainingMoneyCost: number;
 }
 
 export interface GangRecruitmentConfig {
@@ -197,7 +189,7 @@ export interface ActiveTask {
 
 interface BaseCompletion {
   id: string;
-  kind: TaskKind | "threat" | "threat-expired";
+  kind: TaskKind | "threat";
   title: string;
   territoryId: TerritoryId | null;
   baseStop: number;
@@ -213,13 +205,6 @@ export interface ThreatAttemptCompletion extends BaseCompletion {
   characterIds: string[];
   experience: RequiredTaskCompletion["experience"];
   injuries: RequiredTaskCompletion["injuries"];
-}
-
-export interface ThreatExpiredCompletion extends BaseCompletion {
-  kind: "threat-expired";
-  threatDefinitionId: string;
-  consequence: ThreatConsequence;
-  appliedConsequence: ThreatConsequence;
 }
 
 export interface GangRecruitmentCompletion extends BaseCompletion {
@@ -283,8 +268,7 @@ export type Completion =
   | TerritoryCompletion
   | RequiredTaskCompletion
   | TrainingCompletion
-  | ThreatAttemptCompletion
-  | ThreatExpiredCompletion;
+  | ThreatAttemptCompletion;
 
 export type BossTutorialStage =
   | "locked"
@@ -325,4 +309,5 @@ export interface GameState {
   bossHoldProgress: number;
   attention: AttentionState;
   elapsedSeconds: number;
+  incomeAccrualRemainderMs: number;
 }

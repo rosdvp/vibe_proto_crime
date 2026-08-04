@@ -35,6 +35,7 @@ import { renderRequiredTaskList } from "./required-tasks.ts";
 import { renderThreatCard } from "./threats.ts";
 import { characterPortrait } from "./character-components.ts";
 import { territoryImage } from "./territory-images.ts";
+import { renderBossHold } from "./boss-hold.ts";
 
 const money = (value: number): string =>
   Math.round(value).toLocaleString("ru-RU");
@@ -104,15 +105,14 @@ function trainingCard(state: GameState, ui: UiState, territoryId: TerritoryId): 
   const ready = Boolean(active && isTaskReady(active));
   const territory = getTerritory(state, territoryId);
   if (!territory) return "";
-  const lacksMoney = state.money < territory.trainingMoneyCost;
   return `<article class="task-card training-card ${active ? "running" : ""} ${ready ? "ready" : ""}">
     <div class="task-reward" style="color:${stat.color}">${icon(stat.icon)}<b>+1</b></div>
     <div class="task-copy"><h3>Курсы работы с клиентами</h3>${active && !ready ? taskProgress(active, ui) : ""}</div>
     ${active ? "" : taskTime(null, getBossAdjustedDurationMs(state, CONFIG.territoryTrainingDurationSeconds * 1000) / 1000)}
     ${active
       ? ready ? collectButton(active) : speedButton(state, active)
-      : `<button class="start-task training-start ${lacksMoney ? "unavailable" : ""}" data-action="open-training" ${lacksMoney ? 'title="Недостаточно денег"' : ""}>
-          <span class="action-caption">НАЧАТЬ ЗА</span><span class="action-cost">${moneyBadge(territory.trainingMoneyCost)}</span>
+      : `<button class="start-task training-start free-start" data-action="open-training">
+          <span class="single-action">НАЧАТЬ</span>
         </button>`}
   </article>`;
 }
@@ -152,6 +152,7 @@ export function renderMap(state: GameState): string {
       <div class="road road-c"></div>
       ${renderThreatCard(state)}
       ${TERRITORIES.filter((item) => getTerritory(state, item.id)?.unlocked).map((item) => territoryNode(state, item.id)).join("")}
+      ${renderBossHold(state)}
     </div>
   </main>`;
 }

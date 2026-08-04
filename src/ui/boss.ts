@@ -10,8 +10,6 @@ import { icon } from "./icons.ts";
 import { attentionIndicator } from "./task-components.ts";
 import type { UiState } from "./types.ts";
 
-const HOLD_CIRCUMFERENCE = 2 * Math.PI * 45;
-
 const ITEM_LABELS: Record<BossUpgradableItemId, string> = {
   house: "Дом",
   car: "Машина",
@@ -87,13 +85,8 @@ export function renderBoss(state: GameState, ui: UiState): string {
   const carTier = getBossItemTier(state.bossItemLevels.car);
   const girlfriendLevel = state.bossItemLevels.girlfriend;
   const girlfriendTier = getBossItemTier(girlfriendLevel);
-  const holdProgress = Math.max(0, Math.min(1, state.bossHoldProgress));
-  const holdLimitReached =
-    state.henchmen.grunts >= CONFIG.henchmanLimits.grunts;
-  const holdOffset = HOLD_CIRCUMFERENCE * (1 - holdProgress);
   const tutorialStage = state.attention.bossTutorialStage;
   const houseTutorial = tutorialStage === "visit-boss" || tutorialStage === "buy-house";
-  const holdTutorial = tutorialStage === "use-hold";
   const itemIndicator = (item: BossUpgradableItemId): string =>
     canUpgradeBossItem(state, item) === null
       ? attentionIndicator("boss-item-attention-indicator")
@@ -106,17 +99,6 @@ export function renderBoss(state: GameState, ui: UiState): string {
     ${girlfriendLevel > 0
       ? `<img class="boss-scene-girlfriend ${ui.bossTierTransitionItem === "girlfriend" ? "tier-transition" : ""}" src="${publicAssetUrl(`assets/boss/girlfriend-tier-${girlfriendTier}.png`)}" alt="Кэролайн">`
       : ""}
-    ${houseTutorial ? "" : `<div class="boss-hold-zone">
-      <div class="boss-hold-limit ${holdLimitReached ? "is-visible" : ""}" aria-hidden="${!holdLimitReached}">ЛИМИТ ${icon("bolt")} ДОСТИГНУТ</div>
-      <button class="boss-hold ${holdLimitReached ? "is-limit" : ""} ${holdTutorial ? "has-attention" : ""}" type="button" aria-label="${holdLimitReached ? "Лимит шестерок достигнут" : "Удерживать для получения шестерок"}" data-hold-progress="${holdProgress}">
-        <svg viewBox="0 0 104 104" aria-hidden="true">
-          <circle class="boss-hold-track" cx="52" cy="52" r="45"></circle>
-          <circle class="boss-hold-fill" data-boss-hold-fill cx="52" cy="52" r="45" style="stroke-dasharray:${HOLD_CIRCUMFERENCE};stroke-dashoffset:${holdOffset}"></circle>
-        </svg>
-        <strong>УДЕРЖИВАЙ</strong>
-        ${holdTutorial ? attentionIndicator("boss-hold-attention-indicator") : ""}
-      </button>
-    </div>`}
     <div class="boss-item-buttons" aria-label="Вещи босса">
       <button data-action="open-boss-upgrade" data-item="house" aria-label="Дом, уровень ${state.bossItemLevels.house}">${icon("house")}${tutorialStage === "buy-house" ? attentionIndicator("boss-item-attention-indicator") : itemIndicator("house")}</button>
       ${houseTutorial ? "" : `<button data-action="open-boss-upgrade" data-item="car" aria-label="Машина, уровень ${state.bossItemLevels.car}">${icon("car-front")}${itemIndicator("car")}</button>

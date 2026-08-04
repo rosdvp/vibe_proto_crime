@@ -25,6 +25,7 @@ function characterRows(
   if (!definition) return "";
   const statId = mode === "manager" ? definition.managerStat : definition.trainingStat;
   const stat = statDefinition(statId);
+  const showStat = mode === "training" || definition.managerStatRequirement > 0;
   return state.characters
     .filter((character) => mode !== "manager" || !character.isBoss)
     .map((character) => {
@@ -41,7 +42,7 @@ function characterRows(
       data-action="select-${mode}-character" data-character="${character.id}" ${disabled ? `disabled title="${error}"` : ""}>
       ${characterPortrait(character)}
       <span class="management-character-copy"><strong>${character.name}</strong>${status.type !== "free" ? `<small>${status.label}</small>` : ""}</span>
-      <b class="management-character-stat" style="color:${stat.color}">${icon(stat.icon)}${character.stats[statId]}</b>
+      ${showStat ? `<b class="management-character-stat" style="color:${stat.color}">${icon(stat.icon)}${character.stats[statId]}</b>` : ""}
     </button>`;
     }).join("");
 }
@@ -62,16 +63,18 @@ function selectionModal(
     ? canAssignTerritoryManager(state, territory.id, selectedId || "")
     : canStartTraining(state, territory.id, selectedId || "");
   const requirement = mode === "manager"
-    ? `ТРЕБУЕТСЯ ${icon(stat.icon)} ${stat.name.toUpperCase()} ${definition.managerStatRequirement}`
+    ? definition.managerStatRequirement > 0
+      ? `ТРЕБУЕТСЯ ${icon(stat.icon)} ${stat.name.toUpperCase()} ${definition.managerStatRequirement}`
+      : ""
     : `${icon(stat.icon)} ${stat.name.toUpperCase()} +1`;
   return `<div class="modal-backdrop management-backdrop" data-action="close-${mode}">
     <section class="management-modal" role="dialog" aria-modal="true" aria-label="${mode === "manager" ? "Выбор менеджера" : "Начало тренировки"}">
       <button class="modal-close" data-action="close-${mode}">${icon("x")}</button>
       <h2>${mode === "manager" ? "Выбор менеджера" : "Начало тренировки"}</h2>
-      <div class="management-requirement" style="color:${stat.color}">${requirement}</div>
+      ${requirement ? `<div class="management-requirement" style="color:${stat.color}">${requirement}</div>` : ""}
       <div class="management-character-list">${characterRows(state, territory.id, selectedId, mode)}</div>
       <button class="management-confirm ${confirmError ? "unavailable" : ""}" data-action="confirm-${mode}" ${confirmError ? `${mode === "manager" ? "disabled " : ""}title="${confirmError}"` : ""}>${mode === "training"
-        ? `<span class="action-caption">НАЧАТЬ ЗА</span><span class="action-cost money-tone">${icon("circle-dollar-sign")} ${trainingStartPrice(territory.trainingMoneyCost)}</span>`
+        ? `<span class="single-action">НАЧАТЬ</span>`
         : "ПОДТВЕРДИТЬ"}</button>
     </section>
   </div>`;
@@ -83,8 +86,4 @@ export function renderManagerModal(state: GameState, ui: UiState): string {
 
 export function renderTrainingModal(state: GameState, ui: UiState): string {
   return ui.trainingOpen ? selectionModal(state, ui, "training") : "";
-}
-
-export function trainingStartPrice(cost: number): string {
-  return Math.round(cost).toLocaleString("ru-RU");
 }

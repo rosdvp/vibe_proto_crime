@@ -41,7 +41,6 @@ function makeTerritories(): TerritoryState[] {
     captured: false,
     manager: null,
     upgradeLevel: 0,
-    trainingMoneyCost: CONFIG.territoryTrainingStartMinimumMoneyCost,
   }));
 }
 
@@ -96,6 +95,7 @@ export function createNewState(rng: RandomSource = Math.random): GameState {
       characterIds: [],
     },
     elapsedSeconds: 0,
+    incomeAccrualRemainderMs: 0,
   };
 }
 

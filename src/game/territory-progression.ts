@@ -15,16 +15,6 @@ import {
   getTotalIncomePerSecond,
 } from "./selectors.ts";
 
-export function trainingStartMoneyCost(state: GameState): number {
-  return Math.max(
-    CONFIG.territoryTrainingStartMinimumMoneyCost,
-    Math.ceil(
-      getTotalIncomePerSecond(state) *
-        CONFIG.territoryTrainingStartIncomeSeconds,
-    ),
-  );
-}
-
 export function trainingSpeedupMoneyCost(state: GameState): number {
   return Math.max(
     CONFIG.territoryTrainingSpeedupMinimumMoneyCost,
@@ -33,14 +23,6 @@ export function trainingSpeedupMoneyCost(state: GameState): number {
         CONFIG.territoryTrainingSpeedupIncomeSeconds,
     ),
   );
-}
-
-export function refreshTrainingStartMoneyCost(
-  state: GameState,
-  territoryId: TerritoryId,
-): void {
-  const territory = getTerritory(state, territoryId);
-  if (territory) territory.trainingMoneyCost = trainingStartMoneyCost(state);
 }
 
 export function captureTerritory(
@@ -82,7 +64,10 @@ export function canAssignTerritoryManager(
   if (getCharacterStatus(state, character).type !== "free") {
     return "Персонаж недоступен";
   }
-  if (character.stats[definition.managerStat] < definition.managerStatRequirement) {
+  if (
+    definition.managerStatRequirement > 0 &&
+    character.stats[definition.managerStat] < definition.managerStatRequirement
+  ) {
     return "Характеристика персонажа недостаточна";
   }
   return null;
@@ -164,9 +149,6 @@ export function canStartTraining(
   if (character.stats[definition.trainingStat] >= 5) {
     return "Характеристика уже максимальна";
   }
-  if (state.money < territory.trainingMoneyCost) {
-    return "Недостаточно денег";
-  }
   return null;
 }
 
@@ -185,7 +167,6 @@ export function startTraining(
     state,
     CONFIG.territoryTrainingDurationSeconds * 1000,
   );
-  state.money -= territory.trainingMoneyCost;
   state.tasks.push({
     id: uid(),
     kind: "training",

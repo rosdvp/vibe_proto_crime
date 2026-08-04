@@ -1,4 +1,7 @@
 export {
+  autoAssignCharacters,
+} from "./game/character-assignment.ts";
+export {
   canFireCharacter,
   canHireCharacter,
   canUpgradeCharacter,
@@ -40,6 +43,7 @@ export {
   addServiceCheatHenchmen,
   addServiceCheatMoney,
   unlockServiceGangScreen,
+  unlockServiceOpportunities,
   unlockServiceSquadScreen,
 } from "./game/service-cheats.ts";
 export {
@@ -80,6 +84,7 @@ export {
   saveGame,
 } from "./game/state.ts";
 export {
+  advanceIncome,
   advanceTime,
   canSpeedUpTask,
   canStartGangRecruitment,
@@ -115,10 +120,9 @@ export {
 export {
   advanceThreatTime,
   canNeutralizeThreat,
-  failExpiredThreat,
   getThreat,
   neutralizeThreat,
-  rollThreatConsequence,
+  replaceExpiredThreat,
   rollThreatMapPosition,
   spawnThreat,
   threatSuccessChance,
@@ -133,8 +137,6 @@ export {
   unlockTerritory,
   getActiveTraining,
   purchaseTerritoryUpgrade,
-  refreshTrainingStartMoneyCost,
   startTraining,
   trainingSpeedupMoneyCost,
-  trainingStartMoneyCost,
 } from "./game/territory-progression.ts";

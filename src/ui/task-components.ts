@@ -130,8 +130,11 @@ export function speedButton(
   task: ActiveTask,
 ): string {
   const error = canSpeedUpTask(state, task);
+  const speedupSeconds = task.kind === "training"
+    ? CONFIG.trainingSpeedupSeconds
+    : CONFIG.taskSpeedupSeconds;
   return `<button class="gang-speed ${error ? "unavailable" : ""}" data-action="speed-up" data-task="${task.id}" ${error ? `title="${error}"` : ""}>
-    <span class="action-caption">− ${icon("timer")} ${CONFIG.speedupSeconds}С ЗА</span>
+    <span class="action-caption">− ${icon("timer")} ${speedupSeconds}С ЗА</span>
     <span class="action-cost">${speedCost(state, task)}</span>
   </button>`;
 }

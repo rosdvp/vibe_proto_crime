@@ -18,6 +18,7 @@ export function renderServiceControls(gameSpeed: GameSpeed): string {
     <button class="external-control external-new-game" data-action="new-game-skip-intro">Новая игра без вступления</button>
     <button class="external-control external-screen-unlock" data-action="unlock-gang-screen">Разблокировать банды</button>
     <button class="external-control external-screen-unlock" data-action="unlock-squad-screen">Разблокировать отряд</button>
+    <button class="external-control external-screen-unlock" data-action="unlock-opportunities">Разблокировать возможности</button>
     <button class="external-control external-shop-setup" data-action="pre-capture-shop">Предзахват магазина</button>
     <button class="external-control external-shop-setup" data-action="capture-shop">Захват магазина</button>
     <button class="external-control external-cheat" data-action="cheat-money">Чит на 1000 денег</button>
