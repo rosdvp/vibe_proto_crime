@@ -4,6 +4,7 @@ node_modules/
 # Production and tool output
 dist/
 .vite/
+.vite-inspect/
 coverage/
 .nyc_output/
 *.tsbuildinfo
@@ -42,6 +43,7 @@ temp/
 # Editors and local tooling
 .idea/
 .vscode/
+.fleet/
 .agents/
 .codex/
 *.suo
@@ -58,3 +60,5 @@ Thumbs.db
 Desktop.ini
 $RECYCLE.BIN/
 
+# Windows crash dumps
+*.stackdump

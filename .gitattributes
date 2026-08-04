@@ -1,6 +1,15 @@
 # Normalize text files in the repository.
 * text=auto eol=lf
 
+# Repository configuration and source files.
+*.json text eol=lf
+*.md text eol=lf
+*.ts text eol=lf
+*.css text eol=lf
+*.html text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+
 # Windows launch scripts.
 *.bat text eol=crlf
 *.cmd text eol=crlf
@@ -34,4 +43,3 @@
 
 # Documents that should not receive line-ending conversion.
 *.pdf binary
-
