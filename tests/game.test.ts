@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { publicAssetUrl } from "../src/assets.ts";
 import {
   BAR_INTRO_TASK,
   BAR_REQUIRED_TASKS,
@@ -116,6 +117,17 @@ function seededRandom(seed = 1): RandomSource {
     return value / 0x100000000;
   };
 }
+
+test("публичные ресурсы учитывают базовый путь размещения", () => {
+  assert.equal(
+    publicAssetUrl("assets/narrative/vince.webp", "/vibe_proto_crime/"),
+    "/vibe_proto_crime/assets/narrative/vince.webp",
+  );
+  assert.equal(
+    publicAssetUrl("/assets/narrative/vince.webp", "./"),
+    "./assets/narrative/vince.webp",
+  );
+});
 
 function unlockCoreLoop(state: ReturnType<typeof createNewState>): void {
   state.territories[0]!.completedRequiredTaskIds.push(WEED_SHOP_INTRO_TASK.id);

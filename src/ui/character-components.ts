@@ -1,3 +1,4 @@
+import { publicAssetUrl } from "../assets.ts";
 import { CHARACTER_STATS } from "../config.ts";
 import { formatRemaining, getCharacterStatus } from "../game.ts";
 import type { Character, CharacterStatus, GameState } from "../types.ts";
@@ -11,7 +12,7 @@ export function characterPortrait(character: Character): string {
   ].filter(Boolean).join(" ");
   if (character.isBoss) {
     return `<div class="${classes}" style="--avatar-hue:${hue}deg" aria-label="${character.name}">
-      <img src="/assets/narrative/vince.webp" alt="">
+      <img src="${publicAssetUrl("assets/narrative/vince.webp")}" alt="">
     </div>`;
   }
   return `<div class="${classes}" style="--avatar-hue:${hue}deg" aria-label="${character.name}">

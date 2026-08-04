@@ -1,4 +1,5 @@
 import "./styles.css";
+import { publicAssetUrl } from "./assets.ts";
 import {
   CONFIG,
   GANG_RECRUITMENTS,
@@ -152,8 +153,8 @@ function preloadBossSceneImage(src: string): void {
   void image.decode().catch(() => undefined);
 }
 
-preloadBossSceneImage("/assets/boss/girlfriend-tier-1.png");
-preloadBossSceneImage("/assets/boss/girlfriend-tier-2.png");
+preloadBossSceneImage(publicAssetUrl("assets/boss/girlfriend-tier-1.png"));
+preloadBossSceneImage(publicAssetUrl("assets/boss/girlfriend-tier-2.png"));
 
 function clearResultTimers(): void {
   if (requiredResultTimer) clearTimeout(requiredResultTimer);

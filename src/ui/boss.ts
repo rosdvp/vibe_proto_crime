@@ -1,3 +1,4 @@
+import { publicAssetUrl } from "../assets.ts";
 import { CONFIG } from "../config.ts";
 import {
   canUpgradeBossItem,
@@ -98,12 +99,12 @@ export function renderBoss(state: GameState, ui: UiState): string {
       ? attentionIndicator("boss-item-attention-indicator")
       : "";
   return `<section class="boss-screen">
-    <img class="boss-scene-house boss-scene-house--tier-${houseTier} ${ui.bossTierTransitionItem === "house" ? "tier-transition" : ""}" style="--boss-house-tier-one-offset:${CONFIG.bossHouseTierOneOffsetPx}px" src="/assets/boss/house-tier-${houseTier}.png" alt="${TIER_NAMES.house[houseTier]}">
+    <img class="boss-scene-house boss-scene-house--tier-${houseTier} ${ui.bossTierTransitionItem === "house" ? "tier-transition" : ""}" style="--boss-house-tier-one-offset:${CONFIG.bossHouseTierOneOffsetPx}px" src="${publicAssetUrl(`assets/boss/house-tier-${houseTier}.png`)}" alt="${TIER_NAMES.house[houseTier]}">
     <div class="boss-scene-shade"></div>
-    <img class="boss-scene-vince" src="/assets/boss/vince-full.png" alt="Винс">
-    <img class="boss-scene-car ${ui.bossTierTransitionItem === "car" ? "tier-transition" : ""}" src="/assets/boss/car-tier-${carTier}.png" alt="${TIER_NAMES.car[carTier]}">
+    <img class="boss-scene-vince" src="${publicAssetUrl("assets/boss/vince-full.png")}" alt="Винс">
+    <img class="boss-scene-car ${ui.bossTierTransitionItem === "car" ? "tier-transition" : ""}" src="${publicAssetUrl(`assets/boss/car-tier-${carTier}.png`)}" alt="${TIER_NAMES.car[carTier]}">
     ${girlfriendLevel > 0
-      ? `<img class="boss-scene-girlfriend ${ui.bossTierTransitionItem === "girlfriend" ? "tier-transition" : ""}" src="/assets/boss/girlfriend-tier-${girlfriendTier}.png" alt="Кэролайн">`
+      ? `<img class="boss-scene-girlfriend ${ui.bossTierTransitionItem === "girlfriend" ? "tier-transition" : ""}" src="${publicAssetUrl(`assets/boss/girlfriend-tier-${girlfriendTier}.png`)}" alt="Кэролайн">`
       : ""}
     ${houseTutorial ? "" : `<div class="boss-hold-zone">
       <div class="boss-hold-limit ${holdLimitReached ? "is-visible" : ""}" aria-hidden="${!holdLimitReached}">ЛИМИТ ${icon("bolt")} ДОСТИГНУТ</div>

@@ -1,3 +1,5 @@
+import { publicAssetUrl } from "../assets.ts";
+
 export type NarrativeKind = "intro" | "capture" | "shop-captured" | "boss-intro";
 export type NarrativeSpeaker = "tyler" | "vince" | "sid";
 export type NarrativeBackground = "airport-day" | "oklahoma-road";
@@ -19,8 +21,8 @@ export const SHOP_CAPTURED_NARRATIVE_PENDING_KEY =
   "crime-prototype-shop-captured-narrative-pending-v1";
 
 const BACKGROUNDS: Record<NarrativeBackground, string> = {
-  "airport-day": "/assets/narrative/airport-day.webp",
-  "oklahoma-road": "/assets/narrative/oklahoma-road.webp",
+  "airport-day": publicAssetUrl("assets/narrative/airport-day.webp"),
+  "oklahoma-road": publicAssetUrl("assets/narrative/oklahoma-road.webp"),
 };
 
 const CHARACTERS: Record<
@@ -29,17 +31,17 @@ const CHARACTERS: Record<
 > = {
   tyler: {
     name: "Тайлер",
-    image: "/assets/narrative/tyler.webp",
+    image: publicAssetUrl("assets/narrative/tyler.webp"),
     side: "left",
   },
   vince: {
     name: "Винс",
-    image: "/assets/narrative/vince.webp",
+    image: publicAssetUrl("assets/narrative/vince.webp"),
     side: "right",
   },
   sid: {
     name: "Сид",
-    image: "/assets/narrative/sid.webp",
+    image: publicAssetUrl("assets/narrative/sid.webp"),
     side: "left",
   },
 };
