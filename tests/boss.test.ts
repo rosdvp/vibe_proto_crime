@@ -150,9 +150,9 @@ test("энергия расходуется на завершения холда
   const gruntsAfterEnergySpent = state.henchmen.grunts;
 
   state.bossHoldEnergyRecoveryRemainderMs = 0;
-  advanceTime(state, 29_000, () => 1);
+  advanceTime(state, 44_000, () => 1);
   assert.equal(state.bossHoldEnergy, 0);
-  assert.equal(state.bossHoldEnergyRecoveryRemainderMs, 29_000);
+  assert.equal(state.bossHoldEnergyRecoveryRemainderMs, 44_000);
   assert.equal(state.bossHoldProgress, 0);
   assert.equal(state.henchmen.grunts, gruntsAfterEnergySpent);
 
@@ -161,8 +161,8 @@ test("энергия расходуется на завершения холда
   assert.equal(state.bossHoldEnergyRecoveryRemainderMs, 0);
 
   state.bossHoldEnergy = 0;
-  advanceTime(state, 15_000 * 2, () => 1);
-  assert.equal(state.bossHoldEnergy, 1, "скорость x2 передаёт 30 секунд игрового времени");
+  advanceTime(state, 22_500 * 2, () => 1);
+  assert.equal(state.bossHoldEnergy, 1, "скорость x2 передаёт 45 секунд игрового времени");
 
   state.bossHoldEnergy = CONFIG.bossHoldEnergyMaximum;
   state.bossHoldEnergyRecoveryRemainderMs = 12_000;
@@ -183,7 +183,7 @@ test("бар холда показывает запас энергии, тайм
   state.bossHoldEnergy = 0;
   state.bossHoldEnergyRecoveryRemainderMs = 0;
   hold = renderBossHold(state);
-  assert.match(hold, /data-boss-hold-energy-text>30с</);
+  assert.match(hold, /data-boss-hold-energy-text>45с</);
   assert.match(hold, /is-energy-empty/);
   assert.match(hold, /aria-label="Энергия холда закончилась"/);
 });
@@ -198,8 +198,8 @@ test("окно энергии показывает следующий цикл �
   let modal = renderBossEnergyModal(state, ui);
   assert.match(modal, /id="boss-energy-title">Энергия<\/h2>/);
   assert.match(modal, /data-boss-energy-modal-value>62 \/ 75<\/strong>/);
-  assert.match(modal, /\+1[\s\S]*data-lucide="zap"[\s\S]*через[\s\S]*data-boss-energy-next>30с/);
-  assert.match(modal, /Полное заполнение через <strong data-boss-energy-full>06:30/);
+  assert.match(modal, /\+1[\s\S]*data-lucide="zap"[\s\S]*через[\s\S]*data-boss-energy-next>45с/);
+  assert.match(modal, /Полное заполнение через <strong data-boss-energy-full>09:45/);
   assert.doesNotMatch(modal, /boss-energy-timing is-hidden/);
 
   state.bossHoldEnergy = CONFIG.bossHoldEnergyMaximum;

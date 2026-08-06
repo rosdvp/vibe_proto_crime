@@ -86,7 +86,7 @@ export const CONFIG = {
   bossHoldBaseDurationMs: 2000,
   bossHoldBaseReward: 2,
   bossHoldEnergyMaximum: 75,
-  bossHoldEnergyRecoveryMs: 30_000,
+  bossHoldEnergyRecoveryMs: 45_000,
   bossHoldRewardRevealMs: 500,
   bossHoldRewardPauseMs: 500,
   bossHoldRewardFlightMs: 650,
