@@ -1,8 +1,7 @@
-import { CHARACTER_STATS, CONFIG, REQUIRED_TASKS, TERRITORIES, TERRITORY_TASKS } from "../config.ts";
+import { REQUIRED_TASKS, TERRITORIES, TERRITORY_TASKS } from "../config.ts";
 import {
   canStartTerritoryTask,
   getActiveTerritoryTask,
-  getActiveTraining,
   getBossAdjustedDurationMs,
   getOffer,
   getTerritory,
@@ -75,7 +74,7 @@ function managerStat(state: GameState, territoryId: TerritoryId): string {
   const definition = getTerritoryConfig(territoryId);
   if (!territory || !definition) return "";
   const manager = territory.manager;
-  return `<button class="territory-stat manager-stat ${manager ? "has-manager" : "is-empty"}" data-action="open-manager" ${manager ? 'title="Менеджер уже назначен"' : ""}>
+  return `<button class="territory-stat manager-stat ${manager ? "has-manager" : "is-empty"}" data-action="open-manager">
     ${manager ? characterPortrait(manager) : `<span class="manager-placeholder">${icon("plus")}</span>`}
     <span>${manager ? "МЕНЕДЖЕР" : "НАЗНАЧИТЬ МЕНЕДЖЕРА"}</span>
     ${manager
@@ -95,26 +94,6 @@ function requiredTasksStat(state: GameState, territoryId: TerritoryId): string {
     <span>Ключевые задачи</span>
     <b class="territory-stat-value">${icon("flag")}${completed}/${tasks.length}</b>
   </div>`;
-}
-
-function trainingCard(state: GameState, ui: UiState, territoryId: TerritoryId): string {
-  const definition = getTerritoryConfig(territoryId);
-  if (!definition) return "";
-  const stat = CHARACTER_STATS.find((item) => item.id === definition.trainingStat)!;
-  const active = getActiveTraining(state, territoryId);
-  const ready = Boolean(active && isTaskReady(active));
-  const territory = getTerritory(state, territoryId);
-  if (!territory) return "";
-  return `<article class="task-card training-card ${active ? "running" : ""} ${ready ? "ready" : ""}">
-    <div class="task-reward" style="color:${stat.color}">${icon(stat.icon)}<b>+1</b></div>
-    <div class="task-copy"><h3>Курсы работы с клиентами</h3>${active && !ready ? taskProgress(active, ui) : ""}</div>
-    ${active ? "" : taskTime(null, getBossAdjustedDurationMs(state, CONFIG.territoryTrainingDurationSeconds * 1000) / 1000)}
-    ${active
-      ? ready ? collectButton(active) : speedButton(state, active)
-      : `<button class="start-task training-start free-start" data-action="open-training">
-          <span class="single-action">НАЧАТЬ</span>
-        </button>`}
-  </article>`;
 }
 
 function upgradeSection(state: GameState, territoryId: TerritoryId): string {
@@ -242,7 +221,7 @@ export function renderTerritoryModal(state: GameState, ui: UiState): string {
             </div>${requiredTasksStat(state, territory.id)}`}
         </div>
       </div>
-      ${territory.captured ? `<div class="task-list training-section"><h3>Тренировки</h3>${trainingCard(state, ui, territory.id)}</div>` : renderRequiredTaskList(state, ui, territory.id)}
+      ${territory.captured ? "" : renderRequiredTaskList(state, ui, territory.id)}
       ${territory.captured ? upgradeSection(state, territory.id) : ""}
       ${!territory.captured && areTerritoryTasksUnlocked(state, territory.id) ? `<div class="task-list additional-task-section">
         <h3>Дополнительные задачи</h3>

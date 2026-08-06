@@ -117,9 +117,9 @@ export const CHARACTER_NAMES = [
 
 export const HENCHMEN: HenchmanDefinition[] = [
   { id: "grunts", name: "Шестерки", shortName: "Шест.", icon: "bolt", tone: "grunts" },
-  { id: "bruisers", name: "Громилы", shortName: "Гром.", icon: "biceps-flexed", tone: "bruisers" },
-  { id: "thieves", name: "Воры", shortName: "Воры", icon: "sport-shoe", tone: "thieves" },
-  { id: "killers", name: "Киллеры", shortName: "Килл.", icon: "crosshair", tone: "killers" },
+  { id: "bruisers", name: "Громилы", shortName: "Гром.", icon: "bolt", tone: "bruisers" },
+  { id: "thieves", name: "Воры", shortName: "Воры", icon: "bolt", tone: "thieves" },
+  { id: "killers", name: "Киллеры", shortName: "Килл.", icon: "bolt", tone: "killers" },
 ];
 
 export const TERRITORIES: TerritoryDefinition[] = [
@@ -191,6 +191,7 @@ export const WEED_SHOP_REQUIRED_TASKS: RequiredTaskDefinition[] = [
     dependencies: [WEED_SHOP_INTRO_TASK.id],
     requiredInfluence: 10,
     influenceLimitUntilCompleted: 20,
+    guaranteed: true,
   },
   {
     id: "weed-shop-required-3", territoryId: "weed_shop", title: "Перепрятать деньги",
@@ -202,6 +203,7 @@ export const WEED_SHOP_REQUIRED_TASKS: RequiredTaskDefinition[] = [
     characterLimitReward: 2,
     requiredInfluence: 30,
     influenceLimitUntilCompleted: 40,
+    guaranteed: true,
   },
   {
     id: "weed-shop-required-2", territoryId: "weed_shop", title: "Побеседовать с охранником",

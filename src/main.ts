@@ -1107,10 +1107,6 @@ app.addEventListener("click", (event) => {
       ? state.territories.find((item) => item.id === ui.territoryId)
       : null;
     if (!territory?.captured) return;
-    if (territory.manager) {
-      showToast("Менеджер уже назначен");
-      return;
-    }
     ui.managerOpen = true;
     ui.managerCharacterId = null;
     render();

@@ -56,8 +56,10 @@ export function canAssignTerritoryManager(
   const definition = getTerritoryConfig(territoryId);
   if (!territory || !definition) return "Территория не найдена";
   if (!territory.captured) return "Территория ещё не захвачена";
-  if (territory.manager) return "Менеджер уже назначен";
   if (!characterId) return "Выберите персонажа";
+  if (territory.manager?.id === characterId) {
+    return "Персонаж уже назначен менеджером";
+  }
   const character = state.characters.find((item) => item.id === characterId);
   if (!character) return "Персонаж не найден";
   if (character.isBoss) return "Босса нельзя назначить менеджером";
@@ -84,8 +86,10 @@ export function assignTerritoryManager(
   const characterIndex = state.characters.findIndex((item) => item.id === characterId);
   const character = state.characters[characterIndex];
   if (!territory || !character) return { error: "Персонаж не найден" };
+  const previousManager = territory.manager;
   territory.manager = structuredClone(character);
   state.characters.splice(characterIndex, 1);
+  if (previousManager) state.characters.push(previousManager);
   return { ok: true };
 }
 

@@ -37,7 +37,7 @@ function primaryEffectRow(
   const nextLevel = level < 10 ? level + 1 : null;
   if (item === "girlfriend") {
     return `<div class="boss-effect-row">
-      <span>СКОРОСТЬ АВТО-ВЕРБОВКИ</span>
+      <span>СКОРОСТЬ АВТО-ХОЛДА</span>
       <strong>${effectValue(
         percentage(CONFIG.bossGirlfriendAutoRecruitmentRates[level] || 0),
         nextLevel === null
@@ -50,7 +50,7 @@ function primaryEffectRow(
   }
   if (item === "car") {
     return `<div class="boss-effect-row">
-      <span>СКОРОСТЬ ПОЛУЧЕНИЯ ${icon("bolt")}</span>
+      <span>СКОРОСТЬ ХОЛДА</span>
       <strong>${effectValue(
         percentage(CONFIG.bossCarHoldSpeedBonuses[level] || 0),
         nextLevel === null
@@ -59,18 +59,36 @@ function primaryEffectRow(
       )}</strong>
     </div>`;
   }
-  const previewingSecondTier = level >= 5;
-  const extraLabel = previewingSecondTier ? "+2" : "+1";
+  if (level === 0) {
+    return `<div class="boss-effect-row">
+      <span>ХОЛД</span>
+      <strong>РАЗБЛОКИРОВАН</strong>
+    </div>`;
+  }
+  if (level === 4 || level === 9) {
+    const nextReward = CONFIG.bossHoldBaseReward + (level === 4 ? 1 : 2);
+    return `<div class="boss-effect-row">
+      <span>${icon("bolt")} ЗА ХОЛД</span>
+      <strong>${effectValue(
+        `${CONFIG.bossHoldBaseReward}`,
+        `${nextReward}`,
+      )}</strong>
+    </div>`;
+  }
+  if (level === 10) {
+    return `<div class="boss-effect-row">
+      <span>${icon("bolt")} ЗА ХОЛД</span>
+      <strong>${CONFIG.bossHoldBaseReward + 2}</strong>
+    </div>`;
+  }
   const currentChance = level === 5
     ? 0
     : CONFIG.bossHouseBonusChances[level] || 0;
   return `<div class="boss-effect-row">
-    <span>ШАНС ПОЛУЧИТЬ ${extraLabel} ${icon("bolt")}</span>
+    <span>+1 ${icon("bolt")} ЗА ХОЛД</span>
     <strong>${effectValue(
       percentage(currentChance),
-      nextLevel === null
-        ? null
-        : percentage(CONFIG.bossHouseBonusChances[nextLevel] || 0),
+      percentage(CONFIG.bossHouseBonusChances[nextLevel!] || 0),
     )}</strong>
   </div>`;
 }

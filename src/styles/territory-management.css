@@ -67,11 +67,6 @@
   line-height: 1;
 }
 .manager-stat.has-manager > b { align-self: center; padding: 12px 0 0 10px; }
-.training-section { margin-top: 18px; }
-.training-section > h3 { margin: 0 0 2px; color: var(--ink); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
-.training-card .task-reward { border-left-color: #a96bbc; }
-.training-card .training-start { border-left: 0; }
-.training-card .training-start .action-caption { padding-inline: 6px; }
 .upgrade-section { position: relative; margin-top: 18px; }
 .upgrade-section > h3 { margin: 0 0 2px; color: var(--ink); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
 .upgrade-card { grid-template-columns: 58px minmax(0, 1fr) max-content max-content; }
@@ -125,6 +120,57 @@
 .management-modal h2 { margin: 2px 42px 18px 0; font-size: 21px; line-height: 1.05; text-transform: uppercase; }
 .management-requirement { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 58px; margin-bottom: 12px; font-size: 20px; font-weight: 900; text-align: center; text-transform: uppercase; }
 .management-requirement .ui-icon { flex: 0 0 auto; width: 27px; height: 27px; }
+.management-section { min-height: 0; }
+.management-section > h3 {
+  margin: 0 0 7px;
+  color: var(--muted);
+  font-size: 10px;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+}
+.management-current-section { flex: 0 0 auto; margin-bottom: 14px; }
+.management-current {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) 140px;
+  min-height: 80px;
+  border: 1px solid var(--line);
+  background: #171914;
+}
+.management-current-character {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  border-right: 1px solid var(--line);
+}
+.management-current-visual,
+.management-empty-portrait {
+  flex: 0 0 70px;
+  align-self: stretch;
+  width: 70px;
+  min-height: 78px;
+}
+.management-empty-portrait {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  border: 1px solid rgba(214,173,85,.55);
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: .06em;
+}
+.management-current-character .management-character-copy { min-width: 0; }
+.management-current-income {
+  display: grid;
+  align-content: center;
+  gap: 8px;
+  padding: 10px;
+  color: var(--money);
+}
+.management-current-income > span { font-size: 9px; font-weight: 900; line-height: 1.2; }
+.management-current-income > strong { display: flex; align-items: center; gap: 5px; font-size: 16px; white-space: nowrap; }
+.management-current-income > strong .ui-icon { flex: 0 0 auto; width: 18px; height: 18px; }
+.management-current-income > strong i { color: var(--muted); font-style: normal; }
+.management-candidates-section { display: flex; flex: 1 1 auto; flex-direction: column; }
 .management-character-list { display: grid; gap: 7px; min-height: 0; overflow-y: auto; }
 .management-character {
   display: grid;
@@ -138,10 +184,12 @@
   background: #171914;
   cursor: pointer;
 }
-.management-character > .character-portrait { align-self: stretch; width: 70px; height: auto; min-height: 74px; }
+.management-character > .character-portrait,
+.management-character > .management-candidate-visual { align-self: stretch; width: 70px; height: auto; min-height: 74px; }
 .management-character-copy { display: grid; gap: 4px; padding: 8px 12px; }
 .management-character-copy strong { overflow: hidden; font-size: 16px; text-overflow: ellipsis; white-space: nowrap; }
-.management-character-copy small { color: var(--muted); font-size: 9px; text-transform: uppercase; }
+.management-character-copy small { color: var(--territory-accent); font-size: 9px; font-weight: 900; text-transform: uppercase; }
+.management-character-copy .management-character-status { color: var(--muted); }
 .management-character-stat { display: flex; align-items: center; gap: 5px; font-size: 21px; }
 .management-character-stat .ui-icon { width: 23px; height: 23px; }
 .management-character.is-selected { border-color: #64bd7c; background: rgba(61,119,80,.24); box-shadow: inset 0 0 0 1px #64bd7c; }

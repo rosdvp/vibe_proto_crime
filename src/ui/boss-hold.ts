@@ -17,6 +17,9 @@ export function renderBossHold(state: GameState): string {
   const holdLimitReached = state.henchmen.grunts >= CONFIG.henchmanLimits.grunts;
   const holdOffset = HOLD_CIRCUMFERENCE * (1 - holdProgress);
   const holdTutorial = tutorialStage === "use-hold";
+  const houseLevel = state.bossItemLevels.house;
+  const guaranteedReward = CONFIG.bossHoldBaseReward
+    + (houseLevel >= 10 ? 2 : houseLevel >= 5 ? 1 : 0);
   return `<div class="boss-hold-zone screen-hold-zone">
     <div class="boss-hold-limit ${holdLimitReached ? "is-visible" : ""}" aria-hidden="${!holdLimitReached}">ЛИМИТ ${icon("bolt")} ДОСТИГНУТ</div>
     <button class="boss-hold ${holdLimitReached ? "is-limit" : ""} ${holdTutorial ? "has-attention" : ""}" type="button" aria-label="${holdLimitReached ? "Лимит шестерок достигнут" : "Удерживать для получения шестерок"}" data-hold-progress="${holdProgress}">
@@ -24,8 +27,9 @@ export function renderBossHold(state: GameState): string {
         <circle class="boss-hold-track" cx="52" cy="52" r="45"></circle>
         <circle class="boss-hold-fill" data-boss-hold-fill cx="52" cy="52" r="45" style="stroke-dasharray:${HOLD_CIRCUMFERENCE};stroke-dashoffset:${holdOffset}"></circle>
       </svg>
-      <strong>УДЕРЖИВАЙ</strong>
+      <strong class="boss-hold-value tone-grunts"><span>+${guaranteedReward}</span>${icon("bolt")}</strong>
       ${holdTutorial ? attentionIndicator("boss-hold-attention-indicator") : ""}
     </button>
+    <strong class="boss-hold-caption">УДЕРЖИВАЙ ХОЛД</strong>
   </div>`;
 }
