@@ -32,6 +32,7 @@ import {
   UsersRound,
   UserRoundPlus,
   X,
+  Zap,
 } from "lucide";
 
 const ICONS = {
@@ -67,6 +68,7 @@ const ICONS = {
   UsersRound,
   UserRoundPlus,
   X,
+  Zap,
 };
 
 export const icon = (name: string, className = ""): string =>

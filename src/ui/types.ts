@@ -31,6 +31,7 @@ export interface UiState {
   trainingOpen: boolean;
   trainingCharacterId: string | null;
   bossUpgradeItem: BossUpgradableItemId | null;
+  bossEnergyOpen: boolean;
   bossTierTransitionItem: BossUpgradableItemId | null;
   narrativeKind: NarrativeKind | null;
   narrativeStep: number;
@@ -65,6 +66,7 @@ export function createUiState(): UiState {
     trainingOpen: false,
     trainingCharacterId: null,
     bossUpgradeItem: null,
+    bossEnergyOpen: false,
     bossTierTransitionItem: null,
     narrativeKind: null,
     narrativeStep: 0,

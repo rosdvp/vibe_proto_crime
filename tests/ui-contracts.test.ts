@@ -32,6 +32,7 @@ test("анимация холда не откладывает начислени
   assert.equal(reward, CONFIG.bossHoldBaseReward);
   assert.equal(state.henchmen.grunts, CONFIG.bossHoldBaseReward);
   assert.equal(state.bossHoldProgress, 0);
+  assert.equal(state.bossHoldEnergy, CONFIG.bossHoldEnergyMaximum - 1);
 
   const mainSource = readFileSync("src/main.ts", "utf8");
   const animationSource = mainSource.slice(
@@ -86,6 +87,17 @@ test("анимация награды холда увеличена и отод�
   assert.match(styles, /boss-hold-value \{[^}]*font-size: 13px/);
   assert.match(styles, /boss-hold-value \{[^}]*align-items: center;[^}]*height: 23\.4px[^}]*line-height: 1/);
   assert.match(styles, /boss-hold-value \.ui-icon \{[^}]*width: 23\.4px; height: 23\.4px/);
+  assert.match(styles, /boss-hold-energy \{[^}]*top: 42px; left: 112px;[^}]*height: 28px;[^}]*border-radius: 7px; background: #11100e; box-shadow: 0 0 0 12px #11100e/);
+  assert.match(styles, /boss-hold-energy \{[^}]*padding: 0;[^}]*border: 0/);
+  assert.match(styles, /boss-hold-energy__bar \{[^}]*width: 94px;[^}]*border-radius: 7px; background: #11100e/);
+  assert.match(styles, /boss-hold-energy__bar > i \{[^}]*border-radius: 7px;[^}]*background: #e4b83f/);
+  assert.match(styles, /boss-hold-energy__icon \.ui-icon \{[^}]*width: 20px; height: 20px;[^}]*color: #e4b83f/);
+  assert.match(styles, /boss-hold-energy\.is-pulsing \{[^}]*boss-hold-energy-pulse/);
+  assert.match(styles, /boss-energy-modal \{[^}]*max-width: 390px;[^}]*background: #211f1b/);
+  assert.match(styles, /boss-energy-meter \{[^}]*width: 100%; height: 52px;[^}]*border-radius: 7px;[^}]*box-shadow: 0 0 0 12px #11100e/);
+  assert.match(styles, /boss-energy-meter__icon \{[^}]*flex: 0 0 52px/);
+  assert.match(styles, /boss-energy-timing\.is-hidden \{ display: none; \}/);
+  assert.match(styles, /boss-hold \{[^}]*background: #11100e/);
   assert.match(
     styles,
     /boss-hold-limit \{[^}]*bottom: calc\(100% \+ 12px\);[^}]*padding: 4px 6px;[^}]*background: #4a1f22;[^}]*font-size: 9px/,
@@ -208,6 +220,16 @@ test("кнопка продолжения на экране открытия т�
     "utf8",
   );
   assert.match(styles, /\.new-territory-modal \.continue-button\s*\{[^}]*color:\s*#fff;[^}]*background:\s*#3b7651;/s);
+});
+
+test("доступная кнопка ускорения использует мягкую зелёную пульсацию", () => {
+  const styles = readFileSync(
+    new URL("../src/styles/tasks.css", import.meta.url),
+    "utf8",
+  );
+
+  assert.match(styles, /\.gang-speed\.speed-affordable-pulse\s*\{[^}]*animation:\s*speed-affordable-pulse 1\.35s ease-in-out infinite;/s);
+  assert.match(styles, /@keyframes speed-affordable-pulse\s*\{[^]*background:\s*#478b60;[^]*box-shadow:/);
 });
 
 test("«Уважение племени Команчи» требует менеджера магазина раньше влияния", () => {

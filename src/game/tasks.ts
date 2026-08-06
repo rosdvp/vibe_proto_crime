@@ -25,6 +25,7 @@ import type {
 import { clamp, pick, randomInt, uid } from "./random.ts";
 import {
   advanceBossAutoRecruitment,
+  advanceBossHoldEnergy,
   getBossAdjustedDurationMs,
 } from "./boss.ts";
 import { advanceAttentionTimers, markGangAttention } from "./attention.ts";
@@ -537,6 +538,11 @@ export function requiredTaskSuccessChance(
   characterIds: string[],
 ): number {
   if (task.guaranteed) return 1;
+  const territory = getTerritory(state, task.territoryId);
+  if (
+    task.territoryId === "weed_shop" &&
+    territory?.failedRequiredTaskIds.includes(task.id)
+  ) return 1;
   const requirement = Object.values(task.requirements).reduce((sum, value) => sum + value, 0);
   if (!requirement) return 1;
   const team = state.characters
@@ -757,10 +763,15 @@ function completeTask(
     const chance = requiredTaskSuccessChance(state, definition, task.characterIds);
     const roll = rng();
     const success = roll <= chance;
+    const territory = getTerritory(state, task.territoryId);
     if (success) {
-      const territory = getTerritory(state, task.territoryId);
       if (territory && !territory.completedRequiredTaskIds.includes(definition.id)) {
         territory.completedRequiredTaskIds.push(definition.id);
+      }
+      if (territory) {
+        territory.failedRequiredTaskIds = territory.failedRequiredTaskIds.filter(
+          (taskId) => taskId !== definition.id,
+        );
       }
       if (definition.isIntro) {
         unlockHenchman(state, "grunts", rng);
@@ -785,6 +796,13 @@ function completeTask(
       if (definition.id === CONFIG.barUnlockRequiredTaskId) {
         unlockTerritory(state, "bar");
       }
+    } else if (
+      territory &&
+      definition.territoryId === "weed_shop" &&
+      !definition.guaranteed &&
+      !territory.failedRequiredTaskIds.includes(definition.id)
+    ) {
+      territory.failedRequiredTaskIds.push(definition.id);
     }
     const experience = task.characterIds.map((characterId) => {
       const character = state.characters.find((item) => item.id === characterId);
@@ -967,6 +985,11 @@ export function speedUpTask(
         : CONFIG.taskSpeedupSeconds) *
         1000,
   );
+  if (task.kind === "gang-recruitment") {
+    state.speedupUseCounts.gangRecruitments += 1;
+  } else if (task.kind !== "training") {
+    state.speedupUseCounts.territoryTasks += 1;
+  }
   if (task.remainingMs > 0 && task.kind === "training") {
     task.trainingSpeedupMoneyCost = trainingSpeedupMoneyCost(state);
   }
@@ -1071,6 +1094,7 @@ export function advanceTime(
   });
   advanceThreatTime(state, applied, rng, holdExpiredThreat);
   if (!bossHoldActive) advanceBossAutoRecruitment(state, applied, rng);
+  advanceBossHoldEnergy(state, applied);
   advanceAttentionTimers(state, applied);
   state.elapsedSeconds += applied / 1000;
   return state.tasks.filter(

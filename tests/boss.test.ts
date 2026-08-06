@@ -7,7 +7,7 @@ import { renderRequiredTaskModal } from "../src/ui/required-tasks.ts";
 import { renderSquad } from "../src/ui/squad.ts";
 import { renderBottomNav } from "../src/ui/topbar.ts";
 import { renderBoss, renderBossUpgradeModal } from "../src/ui/boss.ts";
-import { renderBossHold } from "../src/ui/boss-hold.ts";
+import { renderBossEnergyModal, renderBossHold } from "../src/ui/boss-hold.ts";
 import { renderTrainingModal } from "../src/ui/territory-management.ts";
 import { createUiState } from "../src/ui/types.ts";
 import { createGameState, unlockCoreLoop } from "./support.ts";
@@ -56,6 +56,8 @@ test("вещи босса начинают с нулевого уровня и �
     girlfriend: 0,
   });
   assert.equal(state.bossHoldProgress, 0);
+  assert.equal(state.bossHoldEnergy, CONFIG.bossHoldEnergyMaximum);
+  assert.equal(state.bossHoldEnergyRecoveryRemainderMs, 0);
 
   const first = upgradeBossItem(state, "house");
   assert.deepEqual(first, { ok: true, tierChanged: true });
@@ -127,12 +129,82 @@ test("Кэролайн автоматически заполняет холд в
   advanceTime(state, 25_000, () => 0);
   assert.equal(state.bossHoldProgress, 0);
   assert.equal(state.henchmen.grunts, 3);
+  assert.equal(state.bossHoldEnergy, CONFIG.bossHoldEnergyMaximum - 1);
 
   state.bossHoldProgress = 0.4;
   state.henchmen.grunts = CONFIG.henchmanLimits.grunts;
   advanceTime(state, 10_000, () => 0);
   assert.equal(state.bossHoldProgress, 0.4);
   assert.equal(state.henchmen.grunts, CONFIG.henchmanLimits.grunts);
+});
+
+test("энергия расходуется на завершения холда и восстанавливается по игровому времени", () => {
+  const state = createGameState();
+  state.attention.bossTutorialStage = "complete";
+  state.bossHoldEnergy = 1;
+  state.bossItemLevels.girlfriend = 10;
+
+  advanceTime(state, 10_000, () => 1);
+  assert.equal(state.bossHoldEnergy, 0);
+  assert.equal(state.bossHoldProgress, 0);
+  const gruntsAfterEnergySpent = state.henchmen.grunts;
+
+  state.bossHoldEnergyRecoveryRemainderMs = 0;
+  advanceTime(state, 29_000, () => 1);
+  assert.equal(state.bossHoldEnergy, 0);
+  assert.equal(state.bossHoldEnergyRecoveryRemainderMs, 29_000);
+  assert.equal(state.bossHoldProgress, 0);
+  assert.equal(state.henchmen.grunts, gruntsAfterEnergySpent);
+
+  advanceTime(state, 1_000, () => 1);
+  assert.equal(state.bossHoldEnergy, 1);
+  assert.equal(state.bossHoldEnergyRecoveryRemainderMs, 0);
+
+  state.bossHoldEnergy = 0;
+  advanceTime(state, 15_000 * 2, () => 1);
+  assert.equal(state.bossHoldEnergy, 1, "скорость x2 передаёт 30 секунд игрового времени");
+
+  state.bossHoldEnergy = CONFIG.bossHoldEnergyMaximum;
+  state.bossHoldEnergyRecoveryRemainderMs = 12_000;
+  advanceTime(state, 5_000, () => 1, true);
+  assert.equal(state.bossHoldEnergyRecoveryRemainderMs, 0);
+});
+
+test("бар холда показывает запас энергии, таймер и иконку энергии", () => {
+  const state = createGameState();
+  state.attention.bossTutorialStage = "complete";
+  state.bossHoldEnergy = 50;
+  let hold = renderBossHold(state);
+  assert.match(hold, /data-action="open-boss-energy"/);
+  assert.match(hold, /data-boss-hold-energy-text>50 \/ 75</);
+  assert.match(hold, /data-boss-hold-energy-fill style="width:66\.666/);
+  assert.match(hold, /data-lucide="zap"/);
+
+  state.bossHoldEnergy = 0;
+  state.bossHoldEnergyRecoveryRemainderMs = 0;
+  hold = renderBossHold(state);
+  assert.match(hold, /data-boss-hold-energy-text>30с</);
+  assert.match(hold, /is-energy-empty/);
+  assert.match(hold, /aria-label="Энергия холда закончилась"/);
+});
+
+test("окно энергии показывает следующий цикл и время полного заполнения", () => {
+  const state = createGameState();
+  const ui = createUiState();
+  ui.bossEnergyOpen = true;
+  state.bossHoldEnergy = 62;
+  state.bossHoldEnergyRecoveryRemainderMs = 0;
+
+  let modal = renderBossEnergyModal(state, ui);
+  assert.match(modal, /id="boss-energy-title">Энергия<\/h2>/);
+  assert.match(modal, /data-boss-energy-modal-value>62 \/ 75<\/strong>/);
+  assert.match(modal, /\+1[\s\S]*data-lucide="zap"[\s\S]*через[\s\S]*data-boss-energy-next>30с/);
+  assert.match(modal, /Полное заполнение через <strong data-boss-energy-full>06:30/);
+  assert.doesNotMatch(modal, /boss-energy-timing is-hidden/);
+
+  state.bossHoldEnergy = CONFIG.bossHoldEnergyMaximum;
+  modal = renderBossEnergyModal(state, ui);
+  assert.match(modal, /boss-energy-timing is-hidden/);
 });
 
 test("экран босса показывает Кэролайн, её улучшение и замок босса", () => {

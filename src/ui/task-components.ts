@@ -130,10 +130,16 @@ export function speedButton(
   task: ActiveTask,
 ): string {
   const error = canSpeedUpTask(state, task);
+  const pulseUseCount = task.kind === "gang-recruitment"
+    ? state.speedupUseCounts.gangRecruitments
+    : task.kind === "training"
+      ? CONFIG.speedupPulseUseLimit
+      : state.speedupUseCounts.territoryTasks;
+  const shouldPulse = !error && pulseUseCount < CONFIG.speedupPulseUseLimit;
   const speedupSeconds = task.kind === "training"
     ? CONFIG.trainingSpeedupSeconds
     : CONFIG.taskSpeedupSeconds;
-  return `<button class="gang-speed ${error ? "unavailable" : ""}" data-action="speed-up" data-task="${task.id}" ${error ? `title="${error}"` : ""}>
+  return `<button class="gang-speed ${error ? "unavailable" : ""} ${shouldPulse ? "speed-affordable-pulse" : ""}" data-action="speed-up" data-task="${task.id}" ${error ? `title="${error}"` : ""}>
     <span class="action-caption">− ${icon("timer")} ${speedupSeconds}С ЗА</span>
     <span class="action-cost">${speedCost(state, task)}</span>
   </button>`;

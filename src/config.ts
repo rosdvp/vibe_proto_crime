@@ -12,7 +12,7 @@ import type {
 } from "./types.ts";
 
 export const CONFIG = {
-  saveVersion: 26,
+  saveVersion: 29,
   gameSpeedMultipliers: [1, 5, 10] as const,
   narrativeTypingMs: 30,
   narrativeTransitionMs: 110,
@@ -34,6 +34,7 @@ export const CONFIG = {
   },
   taskSpeedupSeconds: 30,
   trainingSpeedupSeconds: 60,
+  speedupPulseUseLimit: 3,
   territoryTaskStartGruntCost: 3,
   territoryTaskStartTypedCost: 1,
   territoryTaskGruntsPerTyped: 2,
@@ -84,6 +85,8 @@ export const CONFIG = {
   bossTaskSpeedBonusPerLevel: 0.01,
   bossHoldBaseDurationMs: 2000,
   bossHoldBaseReward: 2,
+  bossHoldEnergyMaximum: 75,
+  bossHoldEnergyRecoveryMs: 30_000,
   bossHoldRewardRevealMs: 500,
   bossHoldRewardPauseMs: 500,
   bossHoldRewardFlightMs: 650,

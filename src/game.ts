@@ -28,6 +28,7 @@ export {
 } from "./game/attention.ts";
 export {
   advanceBossAutoRecruitment,
+  advanceBossHoldEnergy,
   canUpgradeBossItem,
   collectBossHoldReward,
   getBossAdjustedDurationMs,

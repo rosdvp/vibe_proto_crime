@@ -111,6 +111,7 @@ export interface TerritoryState {
   additionalTasksUnlocked: boolean;
   influence: number;
   completedRequiredTaskIds: string[];
+  failedRequiredTaskIds: string[];
   captured: boolean;
   manager: Character | null;
   upgradeLevel: number;
@@ -302,11 +303,17 @@ export interface GameState {
   newTerritoryId: TerritoryId | null;
   offers: TerritoryOffer[];
   tasks: ActiveTask[];
+  speedupUseCounts: {
+    territoryTasks: number;
+    gangRecruitments: number;
+  };
   completions: Completion[];
   activeThreat: ActiveThreat | null;
   threatCooldownRemainingMs: number | null;
   bossItemLevels: Record<BossItemId, number>;
   bossHoldProgress: number;
+  bossHoldEnergy: number;
+  bossHoldEnergyRecoveryRemainderMs: number;
   attention: AttentionState;
   elapsedSeconds: number;
   incomeAccrualRemainderMs: number;

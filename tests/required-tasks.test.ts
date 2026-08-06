@@ -383,6 +383,20 @@ test("проваленную обязательную задачу можно п
   ]);
   assert.equal(getTerritoryIncome(state, "weed_shop"), 0);
   assert.ok(getAvailableRequiredTasks(state, "weed_shop").some((item) => item.id === task.id));
+
+  closeCompletion(state);
+  advanceTime(state, CONFIG.bossInjurySeconds * 1000);
+  assert.equal(requiredTaskSuccessChance(state, task, ["boss"]), 1);
+  assert.deepEqual(startRequiredTask(state, task.id, ["boss"]), { ok: true });
+  advanceTime(state, task.durationSeconds * 1000);
+  assert.deepEqual(collectTask(state, state.tasks[0]!.id, () => 0.999), { ok: true });
+  const retryCompletion = state.completions[0];
+  assert.equal(
+    retryCompletion?.kind === "required" ? retryCompletion.success : false,
+    true,
+  );
+  assert.ok(state.territories[0]!.completedRequiredTaskIds.includes(task.id));
+  assert.deepEqual(state.territories[0]!.failedRequiredTaskIds, []);
 });
 
 test("провал травмирует босса на 30 секунд, персонажа на 60 и блокирует назначение", () => {
@@ -409,20 +423,26 @@ test("провал травмирует босса на 30 секунд, пер�
   advanceTime(state, 30_000);
   assert.equal(state.characters[0]!.injuryRemainingMs, 0);
 
-  assert.deepEqual(startRequiredTask(state, task.id, [character.id]), { ok: true });
-  advanceTime(state, task.durationSeconds * 1000);
-  assert.deepEqual(collectTask(state, state.tasks[0]!.id, () => 0.999), { ok: true });
+  const characterState = createGameState();
+  unlockCoreLoop(characterState);
+  characterState.territories[0]!.completedRequiredTaskIds.push(
+    ...WEED_SHOP_REQUIRED_TASKS.slice(0, 2).map((item) => item.id),
+  );
+  characterState.characters.push(character);
+  assert.deepEqual(startRequiredTask(characterState, task.id, [character.id]), { ok: true });
+  advanceTime(characterState, task.durationSeconds * 1000);
+  assert.deepEqual(collectTask(characterState, characterState.tasks[0]!.id, () => 0.999), { ok: true });
   assert.equal(character.injuryRemainingMs, 60_000);
   assert.deepEqual(
-    state.completions[0]?.kind === "required"
-      ? state.completions[0].injuries
+    characterState.completions[0]?.kind === "required"
+      ? characterState.completions[0].injuries
       : [],
     [{ characterId: character.id, remainingMs: 60_000 }],
   );
-  closeCompletion(state);
-  advanceTime(state, 59_000);
+  closeCompletion(characterState);
+  advanceTime(characterState, 59_000);
   assert.equal(character.injuryRemainingMs, 1_000);
-  advanceTime(state, 1_000);
+  advanceTime(characterState, 1_000);
   assert.equal(character.injuryRemainingMs, 0);
-  assert.equal(getCharacterStatus(state, character).type, "free");
+  assert.equal(getCharacterStatus(characterState, character).type, "free");
 });

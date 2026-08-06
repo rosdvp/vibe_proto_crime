@@ -8,7 +8,38 @@
   0%, 100% { transform: scale(1); filter: brightness(1); }
   50% { transform: scale(1.12); filter: brightness(1.4) drop-shadow(0 0 4px rgba(239,91,91,.65)); }
 }
-.boss-hold { position: relative; display: grid; place-items: center; width: 112px; height: 112px; padding: 0; color: #f4f1e8; border: 0; border-radius: 50%; background: rgba(17,16,14,.78); box-shadow: 0 8px 28px rgba(0,0,0,.6); cursor: pointer; touch-action: none; }
+.boss-hold-energy { position: absolute; z-index: 0; top: 42px; left: 112px; display: flex; align-items: stretch; height: 28px; padding: 0; color: #e4b83f; border: 0; border-radius: 7px; background: #11100e; box-shadow: 0 0 0 12px #11100e, 0 5px 16px rgba(0,0,0,.5); font: inherit; cursor: pointer; }
+.boss-hold-energy__bar { position: relative; display: grid; place-items: center; width: 94px; overflow: hidden; border: 0; border-radius: 7px; background: #11100e; }
+.boss-hold-energy__bar > i { position: absolute; inset: 0 auto 0 0; border-radius: 7px; background: #e4b83f; transition: width .2s linear; }
+.boss-hold-energy__bar strong { position: relative; z-index: 1; color: #f4f1e8; font-size: 11px; line-height: 1; text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000; }
+.boss-hold-energy__icon { display: grid; place-items: center; width: 30px; border: 0; border-radius: 7px; background: #11100e; }
+.boss-hold-energy__icon .ui-icon { width: 20px; height: 20px; color: #e4b83f; fill: #e4b83f; }
+.boss-hold-energy.is-pulsing { animation: boss-hold-energy-pulse .55s ease-in-out; }
+@keyframes boss-hold-energy-pulse {
+  0%, 100% { filter: none; }
+  50% { color: var(--red); filter: brightness(1.25) drop-shadow(0 0 6px rgba(239,91,91,.85)); }
+}
+.boss-hold-energy.is-pulsing,
+.boss-hold-energy.is-pulsing .boss-hold-energy__bar,
+.boss-hold-energy.is-pulsing .boss-hold-energy__icon { background: #4a1f22; }
+.boss-hold-energy.is-pulsing .boss-hold-energy__icon .ui-icon { color: var(--red); fill: var(--red); }
+.boss-energy-backdrop { z-index: 120; }
+.boss-energy-modal { position: relative; width: 100%; max-width: 390px; padding: 24px 30px 28px; border: 1px solid #5c5548; background: #211f1b; box-shadow: 0 24px 70px rgba(0,0,0,.72); }
+.boss-energy-modal h2 { margin: 0; font-size: 28px; text-align: center; text-transform: uppercase; }
+.boss-energy-meter { display: flex; align-items: stretch; width: 100%; height: 52px; margin-top: 34px; color: #e4b83f; border-radius: 7px; background: #11100e; box-shadow: 0 0 0 12px #11100e, 0 5px 16px rgba(0,0,0,.5); }
+.boss-energy-meter__bar { position: relative; display: grid; flex: 1; place-items: center; min-width: 0; overflow: hidden; border-radius: 7px; background: #11100e; }
+.boss-energy-meter__bar > i { position: absolute; inset: 0 auto 0 0; border-radius: 7px; background: #e4b83f; transition: width .2s linear; }
+.boss-energy-meter__bar strong { position: relative; z-index: 1; color: #f4f1e8; font-size: 18px; line-height: 1; text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000; }
+.boss-energy-meter__icon { display: grid; flex: 0 0 52px; place-items: center; border-radius: 7px; background: #11100e; }
+.boss-energy-meter__icon .ui-icon { width: 30px; height: 30px; color: #e4b83f; fill: #e4b83f; }
+.boss-energy-timing { display: grid; gap: 10px; margin-top: 38px; text-align: center; }
+.boss-energy-timing.is-hidden { display: none; }
+.boss-energy-next { display: flex; align-items: center; justify-content: center; gap: 5px; color: #f4f1e8; font-size: 16px; font-weight: 900; }
+.boss-energy-next .ui-icon { width: 19px; height: 19px; color: #e4b83f; fill: #e4b83f; }
+.boss-energy-next strong,
+.boss-energy-full strong { color: #e4b83f; }
+.boss-energy-full { color: var(--muted); font-size: 13px; font-weight: 800; }
+.boss-hold { position: relative; z-index: 1; display: grid; place-items: center; width: 112px; height: 112px; padding: 0; color: #f4f1e8; border: 0; border-radius: 50%; background: #11100e; box-shadow: 0 8px 28px rgba(0,0,0,.6); cursor: pointer; touch-action: none; }
 .boss-hold > svg { position: absolute; inset: 4px; width: 104px; height: 104px; transform: rotate(-90deg); }
 .boss-hold > svg circle { fill: none; stroke-width: 8; }
 .boss-hold-track { stroke: rgba(214,208,195,.2); }
@@ -20,7 +51,8 @@
 .boss-hold-value .ui-icon { display: block; flex: 0 0 23.4px; width: 23.4px; height: 23.4px; }
 .boss-hold-caption { color: #f4f1e8; font-size: 10px; line-height: 1; letter-spacing: .08em; }
 .boss-hold.is-holding { transform: scale(.98); box-shadow: 0 0 24px rgba(215,219,87,.2); }
-.boss-hold.is-limit { cursor: not-allowed; }
+.boss-hold.is-limit,
+.boss-hold.is-energy-empty { cursor: not-allowed; }
 .boss-hold-attention-indicator { position: absolute; z-index: 2; top: -10px; right: -10px; width: 25px; height: 25px; }
 .boss-hold-attention-indicator b { font-size: 17px; }
 .boss-hold.is-holding .boss-hold-attention-indicator { display: none; }

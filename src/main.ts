@@ -95,7 +95,12 @@ import { renderSquad } from "./ui/squad.ts";
 import { renderNewTerritoryModal } from "./ui/new-territory.ts";
 import { renderBottomNav, renderTopBar } from "./ui/topbar.ts";
 import { renderBoss, renderBossUpgradeModal } from "./ui/boss.ts";
-import { isBossHoldScreen } from "./ui/boss-hold.ts";
+import {
+  formatBossHoldFullRecovery,
+  getBossHoldEnergyTiming,
+  isBossHoldScreen,
+  renderBossEnergyModal,
+} from "./ui/boss-hold.ts";
 import {
   CAPTURE_NARRATIVE_PENDING_KEY,
   getNarrativeBackground,
@@ -153,6 +158,7 @@ const bossRewardElements = new Set<HTMLElement>();
 let bossHoldFrame: number | null = null;
 let bossHoldPointerId: number | null = null;
 let bossHoldLimitPointerId: number | null = null;
+let bossHoldEnergyPointerId: number | null = null;
 let bossHoldLastTime = 0;
 
 const BOSS_HOLD_CIRCUMFERENCE = 2 * Math.PI * 45;
@@ -507,6 +513,7 @@ function render(): void {
     ${renderCompletionModal(state, ui)}
     ${ui.narrativeKind ? "" : renderNewTerritoryModal(state)}
     ${renderBossUpgradeModal(state, ui)}
+    ${renderBossEnergyModal(state, ui)}
     ${ui.toast ? `<div class="toast">${ui.toast}</div>` : ""}
   </div>
   ${renderNarrative(
@@ -549,6 +556,54 @@ function updateBossHoldVisual(instant = false): void {
   }
 }
 
+function isBossHoldEnergyEmpty(): boolean {
+  return state.bossHoldEnergy <= 0;
+}
+
+function updateBossHoldEnergyVisual(): void {
+  const timing = getBossHoldEnergyTiming(state);
+  const { energy } = timing;
+  const energyElement = app.querySelector<HTMLElement>("[data-boss-hold-energy]");
+  const fill = app.querySelector<HTMLElement>("[data-boss-hold-energy-fill]");
+  const text = app.querySelector<HTMLElement>("[data-boss-hold-energy-text]");
+  const hold = app.querySelector<HTMLElement>(".boss-hold");
+  if (fill) {
+    fill.style.width = `${energy / CONFIG.bossHoldEnergyMaximum * 100}%`;
+  }
+  if (text) {
+    text.textContent = energy === 0
+      ? `${timing.nextRecoverySeconds}с`
+      : `${energy} / ${CONFIG.bossHoldEnergyMaximum}`;
+  }
+  const modalFill = app.querySelector<HTMLElement>("[data-boss-energy-modal-fill]");
+  const modalValue = app.querySelector<HTMLElement>("[data-boss-energy-modal-value]");
+  const nextRecovery = app.querySelector<HTMLElement>("[data-boss-energy-next]");
+  const fullRecovery = app.querySelector<HTMLElement>("[data-boss-energy-full]");
+  const modalTiming = app.querySelector<HTMLElement>("[data-boss-energy-timing]");
+  if (modalFill) modalFill.style.width = `${timing.energyPercent}%`;
+  if (modalValue) {
+    modalValue.textContent = `${energy} / ${CONFIG.bossHoldEnergyMaximum}`;
+  }
+  if (nextRecovery) nextRecovery.textContent = `${timing.nextRecoverySeconds}с`;
+  if (fullRecovery) {
+    fullRecovery.textContent = formatBossHoldFullRecovery(timing.fullRecoveryMs);
+  }
+  modalTiming?.classList.toggle("is-hidden", timing.isFull);
+  const empty = energy === 0;
+  energyElement?.classList.toggle("is-empty", empty);
+  hold?.classList.toggle("is-energy-empty", empty);
+  if (hold) {
+    hold.setAttribute(
+      "aria-label",
+      empty
+        ? "Энергия холда закончилась"
+        : isBossHoldLimitReached()
+          ? "Лимит шестерок достигнут"
+          : "Удерживать для получения шестерок",
+    );
+  }
+}
+
 function isBossHoldLimitReached(): boolean {
   return state.henchmen.grunts >= CONFIG.henchmanLimits.grunts;
 }
@@ -581,6 +636,10 @@ function syncBossHoldLimitVisual(): void {
 function stopBossHoldLimitPulse(): void {
   bossHoldLimitPointerId = null;
   app.querySelector(".boss-hold-limit")?.classList.remove("is-pulsing");
+}
+
+function stopBossHoldEnergyPulse(): void {
+  bossHoldEnergyPointerId = null;
 }
 
 function stopBossHold(saveProgress = true): void {
@@ -674,6 +733,7 @@ function finishBossHold(): void {
   syncGruntBalanceVisual();
   syncGangTaskAffordabilityVisual();
   syncBossHoldLimitVisual();
+  updateBossHoldEnergyVisual();
   saveGame(state);
   animateBossHoldReward(reward);
 }
@@ -695,6 +755,10 @@ function advanceBossHold(now: number): void {
   if (state.bossHoldProgress >= 1) {
     finishBossHold();
     bossHoldLastTime = now;
+    if (isBossHoldEnergyEmpty()) {
+      stopBossHold(false);
+      return;
+    }
     bossHoldFrame = requestAnimationFrame(advanceBossHold);
     return;
   }
@@ -706,9 +770,21 @@ app.addEventListener("pointerdown", (event) => {
   if (
     !hold ||
     bossHoldPointerId !== null ||
-    bossHoldLimitPointerId !== null
+    bossHoldLimitPointerId !== null ||
+    bossHoldEnergyPointerId !== null
   ) return;
   event.preventDefault();
+  if (isBossHoldEnergyEmpty()) {
+    bossHoldEnergyPointerId = event.pointerId;
+    const energyElement = app.querySelector<HTMLElement>("[data-boss-hold-energy]");
+    energyElement?.classList.add("is-pulsing");
+    energyElement?.addEventListener(
+      "animationend",
+      () => energyElement.classList.remove("is-pulsing"),
+      { once: true },
+    );
+    return;
+  }
   if (isBossHoldLimitReached()) {
     bossHoldLimitPointerId = event.pointerId;
     app.querySelector(".boss-hold-limit")?.classList.add("is-pulsing");
@@ -723,11 +799,13 @@ app.addEventListener("pointerdown", (event) => {
 window.addEventListener("pointerup", (event) => {
   if (event.pointerId === bossHoldPointerId) stopBossHold();
   if (event.pointerId === bossHoldLimitPointerId) stopBossHoldLimitPulse();
+  if (event.pointerId === bossHoldEnergyPointerId) stopBossHoldEnergyPulse();
 });
 
 window.addEventListener("pointercancel", (event) => {
   if (event.pointerId === bossHoldPointerId) stopBossHold();
   if (event.pointerId === bossHoldLimitPointerId) stopBossHoldLimitPulse();
+  if (event.pointerId === bossHoldEnergyPointerId) stopBossHoldEnergyPulse();
 });
 
 function updateTimers(): void {
@@ -738,6 +816,7 @@ function updateTimers(): void {
   const gruntBalance = app.querySelector<HTMLElement>('[data-resource="grunts"] b');
   if (gruntBalance) gruntBalance.textContent = String(state.henchmen.grunts);
   updateBossHoldVisual();
+  updateBossHoldEnergyVisual();
   state.tasks.forEach((task) => {
     const timer = app.querySelector<HTMLElement>(
       `[data-task-timer="${task.id}"]`,
@@ -949,6 +1028,19 @@ app.addEventListener("click", (event) => {
   if (action === "open-boss-upgrade") {
     const item = actionElement.dataset.item as BossUpgradableItemId;
     ui.bossUpgradeItem = item;
+    render();
+    return;
+  }
+  if (action === "open-boss-energy") {
+    ui.bossEnergyOpen = true;
+    render();
+    return;
+  }
+  if (
+    action === "close-boss-energy" &&
+    closeBackdrop(actionElement, target, "boss-energy-backdrop")
+  ) {
+    ui.bossEnergyOpen = false;
     render();
     return;
   }
@@ -1526,6 +1618,7 @@ setInterval(() => {
   const animateAutoRecruitmentReward = ui.screen === "boss" &&
     bossHoldPointerId === null &&
     getBossAutoRecruitmentRate(state) > 0 &&
+    !isBossHoldEnergyEmpty() &&
     !isBossHoldLimitReached() &&
     !state.completions.length;
   const attentionBefore = `${state.attention.bossTutorialStage}:${state.attention.bossItemIds.join(",")}:${state.attention.characterIds.join(",")}`;
@@ -1544,6 +1637,7 @@ setInterval(() => {
     syncGruntBalanceVisual();
     syncGangTaskAffordabilityVisual();
     syncBossHoldLimitVisual();
+    updateBossHoldEnergyVisual();
     saveGame(state);
     autoRecruitmentRewards.forEach(animateBossHoldReward);
   }

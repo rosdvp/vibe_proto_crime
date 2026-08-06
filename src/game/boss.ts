@@ -87,12 +87,39 @@ export function collectBossHoldReward(
   state: GameState,
   rng: RandomSource = Math.random,
 ): number {
-  if (state.henchmen.grunts >= CONFIG.henchmanLimits.grunts) return 0;
+  if (
+    state.bossHoldEnergy <= 0 ||
+    state.henchmen.grunts >= CONFIG.henchmanLimits.grunts
+  ) return 0;
   const reward = rollBossHoldReward(state, rng);
   state.henchmen.grunts += reward;
+  state.bossHoldEnergy -= 1;
   state.bossHoldProgress = 0;
   finishFirstBossHold(state);
   return reward;
+}
+
+export function advanceBossHoldEnergy(
+  state: GameState,
+  deltaMs: number,
+): number {
+  if (deltaMs <= 0) return 0;
+  if (state.bossHoldEnergy >= CONFIG.bossHoldEnergyMaximum) {
+    state.bossHoldEnergy = CONFIG.bossHoldEnergyMaximum;
+    state.bossHoldEnergyRecoveryRemainderMs = 0;
+    return 0;
+  }
+  const accumulated = state.bossHoldEnergyRecoveryRemainderMs + deltaMs;
+  const recovered = Math.min(
+    Math.floor(accumulated / CONFIG.bossHoldEnergyRecoveryMs),
+    CONFIG.bossHoldEnergyMaximum - state.bossHoldEnergy,
+  );
+  state.bossHoldEnergy += recovered;
+  state.bossHoldEnergyRecoveryRemainderMs =
+    state.bossHoldEnergy >= CONFIG.bossHoldEnergyMaximum
+      ? 0
+      : accumulated - recovered * CONFIG.bossHoldEnergyRecoveryMs;
+  return recovered;
 }
 
 export function advanceBossAutoRecruitment(
@@ -105,12 +132,18 @@ export function advanceBossAutoRecruitment(
   if (
     rate <= 0 ||
     deltaMs <= 0 ||
+    state.bossHoldEnergy <= 0 ||
     state.henchmen.grunts >= CONFIG.henchmanLimits.grunts
   ) return [];
   const totalProgress = state.bossHoldProgress + rate * deltaMs / 1000;
-  const completedCycles = Math.floor(totalProgress);
+  const availableCycles = Math.floor(totalProgress);
+  const energyBefore = state.bossHoldEnergy;
+  const completedCycles = Math.min(availableCycles, energyBefore);
   if (completedCycles > 0) finishFirstBossHold(state);
-  state.bossHoldProgress = totalProgress - completedCycles;
+  state.bossHoldEnergy -= completedCycles;
+  state.bossHoldProgress = completedCycles >= energyBefore
+    ? 0
+    : totalProgress - completedCycles;
   const rewards: number[] = [];
   for (let cycle = 0; cycle < completedCycles; cycle += 1) {
     const reward = rollBossHoldReward(state, rng);
